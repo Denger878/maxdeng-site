@@ -193,7 +193,8 @@ body {
 .travel-cell:hover .travel-svg path,
 .travel-cell:focus-visible .travel-svg path { fill: #1f1e1c; }
 .travel-cell:focus-visible { outline: none; }
-.travel-cell.is-focused .travel-svg { visibility: hidden; }
+/* Hidden while enlarged, and pinned at resting size so it can be measured for the return trip. */
+.travel-cell.is-focused .travel-svg { visibility: hidden; transform: none; transition: none; }
 
 /* Clicked: white-out the page, centre the shape, name underneath. */
 .focus {
