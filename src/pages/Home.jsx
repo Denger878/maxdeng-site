@@ -1,123 +1,78 @@
-import Socials from "../components/Socials.jsx";
-
 /*
  * ════════════════════════════════════════════════════════════
  *  EDIT YOUR HOME PAGE HERE
  *
- *  Each section is a list of lines. A line is either plain text
- *  ("something") or an object with a link:
- *
- *    { before: "analyst @ ", label: "RBCx", href: "https://...",
- *      icon: "https://www.rbc.com/favicon.ico", hover: "rbc" }
- *
- *  A section with no lines is hidden, so it's safe to leave one empty.
+ *  Each paragraph is a list of pieces. A piece is plain text
+ *  ("some words ") or a link: { label: "RBC", href: "https://..." }.
+ *  Add a paragraph by adding another [ ... ] to the list.
  * ════════════════════════════════════════════════════════════
  */
-const sections = [
-  {
-    title: "now",
-    lines: [
-      {
-        before: "incoming data analyst intern @ ",
-        label: "RBC",
-        href: "https://www.rbc.com/",
-        icon: "https://www.rbc.com/favicon.ico",
-        hover: "rbc",
-      },
-      {
-        before: "data specialist @ ",
-        label: "Mercor",
-        href: "https://mercor.com/",
-        icon: "https://www.google.com/s2/favicons?domain=mercor.com&sz=64",
-        after: ", training ai models",
-      },
-    ],
-  },
-  {
-    title: "at school",
-    lines: [
-      {
-        before: "mathematics/cpa @ ",
-        label: "UWaterloo",
-        href: "https://uwaterloo.ca/future-students/programs/mathematics-accounting",
-        icon: "https://uwaterloo.ca/favicon.ico",
-        hover: "uwaterloo",
-      },
-      {
-        before: "ml engineer @ ",
-        label: "WAT.ai",
-        href: "https://watai.ca/",
-        icon: "https://www.google.com/s2/favicons?domain=watai.ca&sz=64",
-        after: ", quantifying off-ball movement in soccer",
-      },
-    ],
-  },
-  {
-    title: "previously",
-    lines: [
-      {
-        before: "financial analyst intern @ ",
-        label: "RBCx",
-        href: "https://www.rbcx.com/",
-        icon: "https://www.rbc.com/favicon.ico",
-        hover: "rbc",
-        after: ", fp&a",
-      },
-    ],
-  },
+const program = {
+  label: "Mathematics at the University of Waterloo",
+  href: "https://uwaterloo.ca/future-students/programs/mathematics-accounting",
+};
+
+const paragraphs = [
+  [
+    "I’m an incoming data analyst intern at ",
+    { label: "RBC", href: "https://www.rbc.com/" },
+    " and a data specialist at ",
+    { label: "Mercor", href: "https://mercor.com/" },
+    ", where I help train AI models. Previously I was a financial analyst intern at ",
+    { label: "RBCx", href: "https://www.rbcx.com/" },
+    ", working in FP&A.",
+  ],
+  [
+    "At school I’m a machine learning engineer on ",
+    { label: "WAT.ai", href: "https://watai.ca/" },
+    ", quantifying off-ball movement in soccer.",
+  ],
 ];
 
-/* Short blurb: what you find interesting and where you want to take your career. */
-const blurb = [];
+const socials = [
+  { label: "Email",     href: "mailto:m36deng@uwaterloo.ca" },
+  { label: "LinkedIn",  href: "https://www.linkedin.com/in/max-deng-9683b7309/" },
+  { label: "GitHub",    href: "https://github.com/Denger878" },
+  { label: "Instagram", href: "https://www.instagram.com/maxdeng07/" },
+];
 
-function Line({ line }) {
-  if (typeof line === "string") return <span>{line}</span>;
+function ExternalLink({ href, className, children }) {
+  const external = !href.startsWith("mailto:");
   return (
-    <span>
-      {line.before}
-      <a href={line.href} target="_blank" rel="noreferrer" className={`link link-${line.hover ?? "plain"}`}>
-        {line.icon && (
-          <img src={line.icon} alt="" className="site-favicon" onError={e => (e.target.style.display = "none")} />
-        )}
-        {line.label}
-      </a>
-      {line.after}
-    </span>
+    <a href={href} className={className} {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+      {children}
+    </a>
   );
 }
 
 export default function Home() {
   return (
     <>
-      <h1 className="name">Max Deng | 邓东垚</h1>
-      <div className="divider" />
+      <h1 className="name">Max Deng</h1>
+      <p className="program">
+        <ExternalLink href={program.href} className="program-link">{program.label}</ExternalLink>
+      </p>
 
-      {sections
-        .filter(s => s.lines.length > 0)
-        .map(s => (
-          <section className="block" key={s.title}>
-            <h2 className="section-label">{s.title}</h2>
-            <ul className="info-list">
-              {s.lines.map((line, i) => (
-                <li key={i}>
-                  <span className="bullet">—</span>
-                  <Line line={line} />
-                </li>
-              ))}
-            </ul>
-          </section>
+      {paragraphs.map((pieces, i) => (
+        <p className="prose" key={i}>
+          {pieces.map((piece, j) =>
+            typeof piece === "string" ? (
+              piece
+            ) : (
+              <ExternalLink key={j} href={piece.href} className="inline-link">{piece.label}</ExternalLink>
+            )
+          )}
+        </p>
+      ))}
+
+      <p className="socials">
+        {socials.map((s, i) => (
+          <span key={s.label}>
+            {i > 0 && <span className="dot-sep">·</span>}
+            <ExternalLink href={s.href} className="social-link">{s.label}</ExternalLink>
+          </span>
         ))}
-
-      {blurb.length > 0 && (
-        <section className="block">
-          <h2 className="section-label">about</h2>
-          {blurb.map((p, i) => (
-            <p className="prose" key={i}>{p}</p>
-          ))}
-        </section>
-      )}
-
-      <Socials />
+      </p>
     </>
   );
 }
