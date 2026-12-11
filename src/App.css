@@ -222,8 +222,11 @@ body {
   transform-origin: center;
 }
 .focus-svg {
-  width: min(62vw, 760px);
-  height: 58vh;
+  /* --f: per-country enlargement, set in Travel.jsx */
+  width: calc(min(62vw, 760px) * var(--f, 1));
+  height: calc(58vh * var(--f, 1));
+  max-width: 92vw;
+  max-height: calc(100vh - 150px);
   overflow: visible;
 }
 .focus-svg path { fill: #2b2a27; }

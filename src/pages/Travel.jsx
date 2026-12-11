@@ -12,21 +12,25 @@ const byId = Object.fromEntries(countries.map(c => [c.id, c]));
  * Order here is also the order they fade in.
  */
 const PLACES = [
-  { id: "canada",      x: 38, y: 33, s: 48 },
-  { id: "ireland",     x: 58, y: 22, s: 21 },
-  { id: "china",       x: 73.1, y: 80.1, s: 45 },
-  { id: "portugal",    x: 7.9, y: 29.2, s: 25 },
-  { id: "usa",         x: 79.3, y: 15.2, s: 39 },
-  { id: "cuba",        x: 49.6, y: 90.9, s: 30 },
+  { id: "canada",      x: 36.0, y: 32.5, s: 37 },
+  { id: "ireland",     x: 55.6, y: 23.6, s: 18 },
+  { id: "china",       x: 73.1, y: 80.1, s: 39 },
+  { id: "portugal",    x: 7.9, y: 29.2, s: 22 },
+  { id: "usa",         x: 79.3, y: 15.2, s: 34 },
+  { id: "cuba",        x: 49.6, y: 90.9, s: 26 },
   { id: "switzerland", x: 90.0, y: 87.4, s: 15 },
-  { id: "japan",       x: 89.7, y: 33.1, s: 34 },
-  { id: "france",      x: 67.3, y: 49.5, s: 30 },
-  { id: "spain",       x: 34.6, y: 77.8, s: 32 },
-  { id: "bermuda",     x: 19, y: 13, s: 16 },
-  { id: "england",     x: 53.3, y: 63.1, s: 26 },
+  { id: "japan",       x: 89.7, y: 33.1, s: 30 },
+  { id: "france",      x: 67.3, y: 49.5, s: 26 },
+  { id: "spain",       x: 34.6, y: 77.8, s: 28 },
+  { id: "bermuda",     x: 19.0, y: 22.5, s: 16 },
+  { id: "england",     x: 53.3, y: 63.1, s: 23 },
   { id: "turks",       x: 10.8, y: 57.6, s: 22 },
   { id: "mexico",      x: 12.1, y: 83.9, s: 30 },
 ];
+
+/* How big each country gets when clicked, relative to the default focus box. */
+const FOCUS_SCALE = { bermuda: 1, switzerland: 1, mexico: 1, turks: 1 };
+const FOCUS_DEFAULT = 1.3;
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const DURATION = 450;
@@ -103,7 +107,7 @@ function Focus({ country, fromRect, onClosed }) {
       <div className="focus-backdrop" ref={backdropRef} />
       <div className="focus-stage">
         <p className="focus-name" ref={nameRef}>{country.name}</p>
-        <div className="focus-shape" ref={shapeRef}>
+        <div className="focus-shape" ref={shapeRef} style={{ "--f": FOCUS_SCALE[country.id] ?? FOCUS_DEFAULT }}>
           <Shape country={country} className="focus-svg" pathRef={pathRef} />
         </div>
       </div>
