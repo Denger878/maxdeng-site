@@ -10,11 +10,13 @@
  *   4. Place it in the GRID in src/pages/Travel.jsx.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { geoMercator, geoPath, geoArea } from "d3-geo";
+import { geoMercator, geoConicConformal, geoPath, geoArea } from "d3-geo";
 
 const COUNTRIES = [
   // keep: [minLon, minLat, maxLon, maxLat], parts outside are dropped (far-off territories)
-  { id: "canada",       name: "Canada",           ne: "Canada" },
+  // Canada in Lambert conformal conic (how official Canadian maps draw it): the Arctic
+  // is squashed and the southern border curves, instead of Mercator's huge north.
+  { id: "canada",       name: "Canada",           ne: "Canada", projection: () => geoConicConformal().parallels([49, 77]).rotate([91.87, 0]) },
   { id: "usa",          name: "United States",    ne: "United States of America", keep: [-125, 24, -66, 50] },
   { id: "mexico",       name: "Mexico",           ne: "Mexico" },
   { id: "cuba",         name: "Cuba",             ne: "Cuba" },
@@ -71,7 +73,7 @@ const result = COUNTRIES.map(c => {
   const f = features.find(f => f.properties.NAME === c.ne);
   if (!f) throw new Error(`not found: ${c.ne}`);
   const geom = keepParts(c, f.geometry);
-  const projection = geoMercator().fitExtent([[0, 0], [BOX, BOX]], geom);
+  const projection = (c.projection ? c.projection() : geoMercator()).fitExtent([[0, 0], [BOX, BOX]], geom);
   const raw = geoPath(projection)(geom);
   const [[x0, y0], [x1, y1]] = geoPath(projection).bounds(geom);
   return {
