@@ -5,26 +5,27 @@ import { countries } from "../data/countries.js";
 const byId = Object.fromEntries(countries.map(c => [c.id, c]));
 
 /*
- * Hand-placed collage. x/y: centre of the shape as % of the area's width/height.
+ * Hand-placed collage over the whole window. x/y: centre of the shape as % of the
+ * window's width/height. Keep clear of the tab bar (top-left, x < 25 and y < 10).
  * s: size of the shape's box as % of the area's height (not to scale; small
  * islands are drawn big enough to read). Big countries are kept apart.
  * Order here is also the order they fade in.
  */
 const PLACES = [
-  { id: "canada",      x: 13, y: 33, s: 46 },
-  { id: "portugal",    x: 30, y: 19, s: 20 },
-  { id: "usa",         x: 46, y: 22, s: 34 },
-  { id: "ireland",     x: 63, y: 12, s: 17 },
-  { id: "china",       x: 81, y: 25, s: 36 },
-  { id: "switzerland", x: 31, y: 53, s: 15 },
-  { id: "cuba",        x: 48, y: 50, s: 26 },
-  { id: "japan",       x: 65, y: 53, s: 30 },
-  { id: "france",      x: 91, y: 60, s: 24 },
-  { id: "spain",       x: 13, y: 76, s: 28 },
-  { id: "bermuda",     x: 28, y: 87, s: 16 },
-  { id: "england",     x: 41, y: 77, s: 22 },
-  { id: "turks",       x: 58, y: 87, s: 21 },
-  { id: "mexico",      x: 78, y: 82, s: 30 },
+  { id: "canada",      x: 40, y: 24, s: 42 },
+  { id: "ireland",     x: 61, y: 12, s: 17 },
+  { id: "china",       x: 82, y: 23, s: 36 },
+  { id: "portugal",    x: 13, y: 31, s: 20 },
+  { id: "usa",         x: 21, y: 58, s: 32 },
+  { id: "cuba",        x: 53, y: 57, s: 24 },
+  { id: "switzerland", x: 39, y: 59, s: 14 },
+  { id: "japan",       x: 71, y: 50, s: 28 },
+  { id: "france",      x: 90, y: 57, s: 24 },
+  { id: "spain",       x: 10, y: 83, s: 26 },
+  { id: "bermuda",     x: 29, y: 87, s: 15 },
+  { id: "england",     x: 43, y: 80, s: 21 },
+  { id: "turks",       x: 57, y: 87, s: 20 },
+  { id: "mexico",      x: 77, y: 83, s: 28 },
 ];
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
