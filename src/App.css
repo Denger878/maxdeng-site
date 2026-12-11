@@ -144,43 +144,47 @@ body {
 }
 
 .travel {
+  position: relative;
   height: calc(100dvh - 150px);
-  min-height: 420px;
-  display: flex;
-  flex-direction: column;
+  min-height: 440px;
+  container-type: size;   /* lets shapes size themselves off the area's height (cqh) */
 }
 
-.travel-row {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  min-height: 0;
-}
-
+/* The square box is click-through; only the painted shape catches the pointer,
+   so overlapping boxes never steal clicks from a neighbour. */
 .travel-cell {
-  flex: 0 0 20%;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--s) * 1cqh);
+  height: calc(var(--s) * 1cqh);
+  translate: -50% -50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 0;
-  padding: 2%;
+  padding: 0;
   background: none;
   border: none;
   cursor: pointer;
-  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  pointer-events: none;
+  animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .travel-svg {
-  width: calc(var(--size) * 100%);
-  height: calc(var(--size) * 100%);
+  width: 100%;
+  height: 100%;
   overflow: visible;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .travel-svg path {
-  fill: #cfccc6;
-  transition: fill 0.25s ease;
+  fill: #4a4844;
+  pointer-events: visiblePainted;
+  transition: fill 0.3s ease;
 }
+.travel-cell:hover .travel-svg,
+.travel-cell:focus-visible .travel-svg { transform: scale(1.07); }
 .travel-cell:hover .travel-svg path,
-.travel-cell:focus-visible .travel-svg path { fill: #a9a59d; }
+.travel-cell:focus-visible .travel-svg path { fill: #1f1e1c; }
 .travel-cell:focus-visible { outline: none; }
 .travel-cell.is-focused .travel-svg { visibility: hidden; }
 
@@ -216,7 +220,7 @@ body {
   height: 58vh;
   overflow: visible;
 }
-.focus-svg path { fill: #a9a59d; }
+.focus-svg path { fill: #2b2a27; }
 .focus-name {
   font-size: 1.6rem;
   color: var(--ink);
@@ -231,8 +235,7 @@ body {
   .name, .page-title { font-size: 2rem; }
 
   /* Travel: three across, page scrolls */
-  .travel { height: auto; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .travel-row { display: contents; }
-  .travel-cell { aspect-ratio: 1; padding: 8%; }
+  .travel { height: auto; container-type: normal; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .travel-cell { position: static; translate: none; width: auto; height: auto; aspect-ratio: 1; padding: 12%; }
   .focus-svg { width: 84vw; height: 50vh; }
 }

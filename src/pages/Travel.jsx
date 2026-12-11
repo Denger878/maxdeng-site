@@ -5,21 +5,27 @@ import { countries } from "../data/countries.js";
 const byId = Object.fromEntries(countries.map(c => [c.id, c]));
 
 /*
- * Arrangement, row by row. Big countries are kept apart (never side by side
- * or stacked). `size` is how much of its cell a shape fills: not to scale,
- * just enough that the small islands still read as shapes.
+ * Hand-placed collage. x/y: centre of the shape as % of the area's width/height.
+ * s: size of the shape's box as % of the area's height (not to scale; small
+ * islands are drawn big enough to read). Big countries are kept apart.
+ * Order here is also the order they fade in.
  */
-const ROWS = [
-  ["canada", "portugal", "japan", "bermuda", "china"],
-  ["ireland", "usa", "switzerland", "mexico", "turks"],
-  ["spain", "cuba", "england", "france"],
+const PLACES = [
+  { id: "canada",      x: 14, y: 31, s: 44 },
+  { id: "portugal",    x: 31, y: 21, s: 20 },
+  { id: "usa",         x: 50, y: 22, s: 34 },
+  { id: "ireland",     x: 66, y: 13, s: 17 },
+  { id: "china",       x: 84, y: 29, s: 36 },
+  { id: "switzerland", x: 33, y: 52, s: 15 },
+  { id: "cuba",        x: 49, y: 49, s: 26 },
+  { id: "japan",       x: 67, y: 54, s: 30 },
+  { id: "france",      x: 89, y: 64, s: 24 },
+  { id: "spain",       x: 15, y: 73, s: 28 },
+  { id: "bermuda",     x: 29, y: 87, s: 16 },
+  { id: "england",     x: 43, y: 77, s: 22 },
+  { id: "turks",       x: 57, y: 88, s: 21 },
+  { id: "mexico",      x: 75, y: 82, s: 30 },
 ];
-
-const SIZE = {
-  canada: 1, usa: 0.95, china: 0.95, mexico: 0.9,
-  japan: 0.8, cuba: 0.85, france: 0.72, spain: 0.72, england: 0.68,
-  ireland: 0.58, portugal: 0.55, switzerland: 0.55, bermuda: 0.6, turks: 0.85,
-};
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const DURATION = 450;
@@ -101,23 +107,18 @@ export default function Travel() {
   const open = id => setFocus({ id, rect: paths.current[id].getBoundingClientRect() });
   const onClosed = useCallback(() => setFocus(null), []);
 
-  let n = 0;
   return (
     <div className="travel">
-      {ROWS.map((row, r) => (
-        <div className="travel-row" key={r}>
-          {row.map(id => (
-            <button
-              key={id}
-              className={`travel-cell ${focus?.id === id ? "is-focused" : ""}`}
-              style={{ "--size": SIZE[id], animationDelay: `${n++ * 30}ms` }}
-              onClick={() => open(id)}
-              aria-label={byId[id].name}
-            >
-              <Shape country={byId[id]} className="travel-svg" pathRef={el => (paths.current[id] = el)} />
-            </button>
-          ))}
-        </div>
+      {PLACES.map(({ id, x, y, s: size }, i) => (
+        <button
+          key={id}
+          className={`travel-cell ${focus?.id === id ? "is-focused" : ""}`}
+          style={{ "--x": `${x}%`, "--y": `${y}%`, "--s": size, animationDelay: `${i * 35}ms` }}
+          onClick={() => open(id)}
+          aria-label={byId[id].name}
+        >
+          <Shape country={byId[id]} className="travel-svg" pathRef={el => (paths.current[id] = el)} />
+        </button>
       ))}
 
       {focus && <Focus country={byId[focus.id]} fromRect={focus.rect} onClosed={onClosed} />}
