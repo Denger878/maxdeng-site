@@ -11,7 +11,7 @@ import "./App.css";
 const TABS = [
   { id: "home",   label: "home",   Page: Home   },
   { id: "work",   label: "work",   Page: Work   },
-  { id: "travel", label: "travel", Page: Travel },
+  { id: "travel", label: "travel", Page: Travel, wide: true },
 ];
 
 function tabFromHash() {
@@ -31,7 +31,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const { Page } = TABS.find(t => t.id === tab);
+  const { Page, wide } = TABS.find(t => t.id === tab);
 
   return (
     <div className="site">
@@ -48,13 +48,13 @@ export default function App() {
         ))}
       </nav>
 
-      <div className="layout">
+      <div className={`layout ${wide ? "layout--wide" : ""}`}>
         {/* key={tab} remounts the page so its entrance animation replays on every switch */}
         <main className="content" key={tab}>
           <Page />
         </main>
         {/* Reserved for the hand-painted icons later. */}
-        <aside className="art-rail" aria-hidden="true" />
+        {!wide && <aside className="art-rail" aria-hidden="true" />}
       </div>
     </div>
   );

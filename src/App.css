@@ -137,10 +137,102 @@ body {
 .social-link:hover { color: var(--ink); }
 .dot-sep { color: var(--ink-light); margin: 0 10px; }
 
+/* ── Travel: a wall of grey country shapes ── */
+.layout--wide {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 28px;
+}
+
+.travel {
+  height: calc(100dvh - 150px);
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+}
+
+.travel-row {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+}
+
+.travel-cell {
+  flex: 0 0 20%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 2%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.travel-svg {
+  width: calc(var(--size) * 100%);
+  height: calc(var(--size) * 100%);
+  overflow: visible;
+}
+.travel-svg path {
+  fill: #cfccc6;
+  transition: fill 0.25s ease;
+}
+.travel-cell:hover .travel-svg path,
+.travel-cell:focus-visible .travel-svg path { fill: #a9a59d; }
+.travel-cell:focus-visible { outline: none; }
+.travel-cell.is-focused .travel-svg { visibility: hidden; }
+
+/* Clicked: white-out the page, centre the shape, name underneath. */
+.focus {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: pointer;
+}
+.focus-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.focus-stage {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+.focus-shape {
+  display: flex;
+  transform-origin: center;
+}
+.focus-svg {
+  width: min(62vw, 760px);
+  height: 58vh;
+  overflow: visible;
+}
+.focus-svg path { fill: #a9a59d; }
+.focus-name {
+  font-size: 1.6rem;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+
 /* ── Phones: one column, art rail hidden for now ── */
 @media (max-width: 768px) {
   .layout { grid-template-columns: 1fr; padding-top: 48px; }
   .art-rail { display: none; }
   .nav { gap: 26px; padding-top: 26px; }
   .name, .page-title { font-size: 2rem; }
+
+  /* Travel: three across, page scrolls */
+  .travel { height: auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .travel-row { display: contents; }
+  .travel-cell { aspect-ratio: 1; padding: 8%; }
+  .focus-svg { width: 84vw; height: 50vh; }
 }
