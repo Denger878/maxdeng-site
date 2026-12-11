@@ -43,13 +43,14 @@ export default function App() {
             className={`nav-link ${t.id === tab ? "active" : ""}`}
             aria-current={t.id === tab ? "page" : undefined}
           >
-            {t.label}
+            <span className="nav-label" data-label={t.label}>{t.label}</span>
           </a>
         ))}
       </nav>
 
       <div className="layout">
-        <main className="content">
+        {/* key={tab} remounts the page so its entrance animation replays on every switch */}
+        <main className="content" key={tab}>
           <Page />
         </main>
         {/* Reserved for the hand-painted icons later. */}

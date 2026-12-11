@@ -36,12 +36,22 @@ body {
 .nav-link {
   font-size: 1.08rem;
   letter-spacing: 0.02em;
-  color: var(--ink-light);
+  color: #a3a097;          /* unselected: light warm gray */
   text-decoration: none;
-  transition: color 0.2s;
+  transition: color 0.25s ease;
 }
-.nav-link:hover,
-.nav-link.active { color: var(--ink); }
+.nav-link:hover  { color: #6b6860; }
+.nav-link.active { color: var(--ink); font-weight: 600; }
+
+/* Reserve the bold width up front so tabs don't shift when one becomes active. */
+.nav-label { display: inline-grid; }
+.nav-label::after {
+  content: attr(data-label);
+  font-weight: 600;
+  height: 0;
+  visibility: hidden;
+  overflow: hidden;
+}
 
 /* ── Two columns: content left, empty art rail right ── */
 .layout {
@@ -52,6 +62,25 @@ body {
 }
 
 .content { min-width: 0; }
+
+/* ── Page entrance: each block drifts up and fades in, slightly staggered ── */
+.content > * {
+  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.content > :nth-child(2) { animation-delay: 0.04s; }
+.content > :nth-child(3) { animation-delay: 0.08s; }
+.content > :nth-child(4) { animation-delay: 0.12s; }
+.content > :nth-child(5) { animation-delay: 0.16s; }
+.content > :nth-child(n+6) { animation-delay: 0.2s; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content > * { animation: none; }
+}
 .art-rail { min-height: 1px; }
 
 /* ── Type ── */
