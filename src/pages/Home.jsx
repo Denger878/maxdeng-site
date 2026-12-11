@@ -18,11 +18,37 @@ const sections = [
     title: "now",
     lines: [
       {
+        before: "incoming data analyst intern @ ",
+        label: "RBC",
+        href: "https://www.rbc.com/",
+        icon: "https://www.rbc.com/favicon.ico",
+        hover: "rbc",
+      },
+      {
+        before: "data specialist @ ",
+        label: "Mercor",
+        href: "https://mercor.com/",
+        icon: "https://www.google.com/s2/favicons?domain=mercor.com&sz=64",
+        after: ", training ai models",
+      },
+    ],
+  },
+  {
+    title: "at school",
+    lines: [
+      {
         before: "mathematics/cpa @ ",
         label: "UWaterloo",
         href: "https://uwaterloo.ca/future-students/programs/mathematics-accounting",
         icon: "https://uwaterloo.ca/favicon.ico",
         hover: "uwaterloo",
+      },
+      {
+        before: "ml engineer @ ",
+        label: "WAT.ai",
+        href: "https://watai.ca/",
+        icon: "https://www.google.com/s2/favicons?domain=watai.ca&sz=64",
+        after: ", quantifying off-ball movement in soccer",
       },
     ],
   },
@@ -30,17 +56,14 @@ const sections = [
     title: "previously",
     lines: [
       {
-        before: "financial analyst @ ",
+        before: "financial analyst intern @ ",
         label: "RBCx",
         href: "https://www.rbcx.com/",
         icon: "https://www.rbc.com/favicon.ico",
         hover: "rbc",
+        after: ", fp&a",
       },
     ],
-  },
-  {
-    title: "at school",
-    lines: [],
   },
 ];
 
