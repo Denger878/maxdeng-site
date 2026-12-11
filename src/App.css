@@ -144,9 +144,12 @@ body {
 }
 
 .travel {
-  position: relative;
-  height: calc(100dvh - 150px);
-  min-height: 440px;
+  /* Spans the whole window below the tab bar, margins included. */
+  position: fixed;
+  top: 84px;
+  left: 2vw;
+  right: 2vw;
+  bottom: 2vh;
   container-type: size;   /* lets shapes size themselves off the area's height (cqh) */
 }
 
@@ -198,9 +201,7 @@ body {
 .focus-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: #fff;
 }
 .focus-stage {
   position: relative;
@@ -222,7 +223,8 @@ body {
 }
 .focus-svg path { fill: #2b2a27; }
 .focus-name {
-  font-size: 1.6rem;
+  font-size: 2.1rem;
+  font-weight: 600;
   color: var(--ink);
   letter-spacing: 0.01em;
 }
@@ -235,7 +237,7 @@ body {
   .name, .page-title { font-size: 2rem; }
 
   /* Travel: three across, page scrolls */
-  .travel { height: auto; container-type: normal; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .travel { position: static; height: auto; container-type: normal; display: grid; grid-template-columns: repeat(3, 1fr); }
   .travel-cell { position: static; translate: none; width: auto; height: auto; aspect-ratio: 1; padding: 12%; }
   .focus-svg { width: 84vw; height: 50vh; }
 }

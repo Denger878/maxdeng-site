@@ -11,20 +11,20 @@ const byId = Object.fromEntries(countries.map(c => [c.id, c]));
  * Order here is also the order they fade in.
  */
 const PLACES = [
-  { id: "canada",      x: 14, y: 31, s: 44 },
-  { id: "portugal",    x: 31, y: 21, s: 20 },
-  { id: "usa",         x: 50, y: 22, s: 34 },
-  { id: "ireland",     x: 66, y: 13, s: 17 },
-  { id: "china",       x: 84, y: 29, s: 36 },
-  { id: "switzerland", x: 33, y: 52, s: 15 },
-  { id: "cuba",        x: 49, y: 49, s: 26 },
-  { id: "japan",       x: 67, y: 54, s: 30 },
-  { id: "france",      x: 89, y: 64, s: 24 },
-  { id: "spain",       x: 15, y: 73, s: 28 },
-  { id: "bermuda",     x: 29, y: 87, s: 16 },
-  { id: "england",     x: 43, y: 77, s: 22 },
-  { id: "turks",       x: 57, y: 88, s: 21 },
-  { id: "mexico",      x: 75, y: 82, s: 30 },
+  { id: "canada",      x: 13, y: 33, s: 46 },
+  { id: "portugal",    x: 30, y: 19, s: 20 },
+  { id: "usa",         x: 46, y: 22, s: 34 },
+  { id: "ireland",     x: 63, y: 12, s: 17 },
+  { id: "china",       x: 81, y: 25, s: 36 },
+  { id: "switzerland", x: 31, y: 53, s: 15 },
+  { id: "cuba",        x: 48, y: 50, s: 26 },
+  { id: "japan",       x: 65, y: 53, s: 30 },
+  { id: "france",      x: 91, y: 60, s: 24 },
+  { id: "spain",       x: 13, y: 76, s: 28 },
+  { id: "bermuda",     x: 28, y: 87, s: 16 },
+  { id: "england",     x: 41, y: 77, s: 22 },
+  { id: "turks",       x: 58, y: 87, s: 21 },
+  { id: "mexico",      x: 78, y: 82, s: 30 },
 ];
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -90,10 +90,10 @@ function Focus({ country, fromRect, onClosed }) {
     <div className="focus" role="dialog" aria-label={country.name} onClick={close}>
       <div className="focus-backdrop" ref={backdropRef} />
       <div className="focus-stage">
+        <p className="focus-name" ref={nameRef}>{country.name}</p>
         <div className="focus-shape" ref={shapeRef}>
           <Shape country={country} className="focus-svg" pathRef={pathRef} />
         </div>
-        <p className="focus-name" ref={nameRef}>{country.name}</p>
       </div>
     </div>,
     document.body
