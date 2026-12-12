@@ -12,13 +12,13 @@ const byId = Object.fromEntries(countries.map(c => [c.id, c]));
  * Order here is also the order they fade in.
  */
 const PLACES = [
-  { id: "canada",      x: 36.0, y: 32.5, s: 37 },
-  { id: "ireland",     x: 55.6, y: 23.6, s: 18 },
+  { id: "canada",      x: 36.0, y: 35.0, s: 37 },
+  { id: "switzerland", x: 55.6, y: 23.6, s: 18 },
   { id: "china",       x: 73.1, y: 80.1, s: 39 },
   { id: "portugal",    x: 7.9, y: 29.2, s: 22 },
-  { id: "usa",         x: 79.3, y: 15.2, s: 34 },
+  { id: "usa",         x: 77.8, y: 17.4, s: 34 },
   { id: "cuba",        x: 49.6, y: 90.9, s: 26 },
-  { id: "switzerland", x: 90.0, y: 87.4, s: 15 },
+  { id: "ireland",     x: 90.0, y: 87.4, s: 18 },
   { id: "japan",       x: 89.7, y: 33.1, s: 30 },
   { id: "france",      x: 67.3, y: 49.5, s: 26 },
   { id: "spain",       x: 34.6, y: 77.8, s: 28 },
