@@ -61,18 +61,25 @@ function Focus({ country, fromRect, onClosed }) {
   const shapeRef = useRef(null);
   const pathRef = useRef(null);
   const backdropRef = useRef(null);
+  const nameRef = useRef(null);
   const closing = useRef(false);
 
   // Grow from the shape's spot in the grid to the centre.
   useLayoutEffect(() => {
     const to = pathRef.current.getBoundingClientRect();
-    const anim = shapeRef.current.animate(
-      [{ transform: flip(fromRect, to) }, { transform: "none" }],
-      { duration: DURATION, easing: EASE }
-    );
+    const anims = [
+      shapeRef.current.animate(
+        [{ transform: flip(fromRect, to) }, { transform: "none" }],
+        { duration: DURATION, easing: EASE }
+      ),
+      nameRef.current.animate(
+        [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+        { duration: 400, delay: 150, easing: EASE, fill: "backwards" }
+      ),
+    ];
     // Cancel on cleanup: otherwise a re-run (React dev mode runs effects twice)
     // measures the shape mid-animation and replaces the grow with a no-op.
-    return () => anim.cancel();
+    return () => anims.forEach(a => a.cancel());
   }, [fromRect]);
 
   // Clicking the shape itself keeps it open; clicking anywhere else closes.
@@ -82,6 +89,7 @@ function Focus({ country, fromRect, onClosed }) {
     closing.current = true;
     const to = pathRef.current.getBoundingClientRect();
     const opts = { duration: 360, easing: EASE, fill: "forwards" };
+    nameRef.current.style.visibility = "hidden";
     backdropRef.current.animate([{ opacity: 1 }, { opacity: 0 }], opts);
     pathRef.current.animate([{ fill: REST_FILL }], opts);
     shapeRef.current
@@ -99,6 +107,7 @@ function Focus({ country, fromRect, onClosed }) {
     <div className="focus" role="dialog" aria-label={country.name} onClick={close}>
       <div className="focus-backdrop" ref={backdropRef} />
       <div className="focus-stage">
+        <p className="focus-name" ref={nameRef}>{country.name}</p>
         <div className="focus-shape" ref={shapeRef} style={{ "--f": FOCUS_SCALE[country.id] ?? FOCUS_DEFAULT }}>
           <Shape country={country} className="focus-svg" pathRef={pathRef} onClick={e => e.stopPropagation()} />
         </div>
