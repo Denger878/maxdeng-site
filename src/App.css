@@ -196,7 +196,7 @@ body {
 /* Hidden while enlarged, and pinned at resting size so it can be measured for the return trip. */
 .travel-cell.is-focused .travel-svg { visibility: hidden; transform: none; transition: none; }
 
-/* Clicked: white-out the page, centre the shape, name underneath. */
+/* Clicked: white-out the page, centre the shape. */
 .focus {
   position: fixed;
   inset: 0;
@@ -215,7 +215,6 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 28px;
 }
 .focus-shape {
   display: flex;
@@ -229,13 +228,8 @@ body {
   max-height: calc(100vh - 150px);
   overflow: visible;
 }
-.focus-svg path { fill: #2b2a27; }
-.focus-name {
-  font-size: 2.1rem;
-  font-weight: 600;
-  color: var(--ink);
-  letter-spacing: 0.01em;
-}
+.focus-svg { pointer-events: none; }
+.focus-svg path { fill: #2b2a27; pointer-events: visiblePainted; cursor: default; }
 
 /* ── Phones: one column, art rail hidden for now ── */
 @media (max-width: 768px) {
