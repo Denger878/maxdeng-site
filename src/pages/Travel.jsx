@@ -65,20 +65,40 @@ function pxPerUnit(svg) {
 }
 
 /*
- * A soft yellow dot per city. Each sits in a group scaled by --k (set from JS)
- * so the dots stay the same size on screen whatever the country's size.
- * The invisible ring around each dot is the click target, so a near miss still counts.
+ * Marker styles on trial: each city shows one so they can be compared side by side.
+ * Once one is picked, everything uses it and this map goes away.
+ */
+const TRIAL = {
+  Madrid: "pin",      Girona: "pin",
+  Toledo: "ring",     Zaragoza: "ring",
+  Salamanca: "dot",   Barcelona: "dot",
+  Sevilla: "pulse",
+};
+
+/* Drawn in screen pixels around (0, 0); the group around it undoes the svg's scale. */
+function MarkerArt({ style }) {
+  switch (style) {
+    case "pin":   // gold dot with a white rim, like a map pin seen from above
+      return <circle className="m-pin" r="5.5" />;
+    case "ring":  // thin gold ring with a small centre
+      return (<><circle className="m-ring" r="7" /><circle className="m-core" r="2" /></>);
+    case "dot":   // just a small cream dot
+      return <circle className="m-dot" r="3.5" />;
+    case "pulse": // small gold dot with a slow ring breathing out of it
+      return (<><circle className="m-wave" r="5" /><circle className="m-core m-core--big" r="3.5" /></>);
+    default:
+      return null;
+  }
+}
+
+/*
+ * One marker per city. Each sits in a group scaled by --k (set from JS) so it
+ * stays the same size on screen whatever the country's size. The invisible circle
+ * around it is the click target, so a near miss still counts.
  */
 function Markers({ cities, onPick }) {
   return (
     <g className="markers">
-      <defs>
-        <radialGradient id="city-glow">
-          <stop offset="0" stopColor="#f6c945" stopOpacity="1" />
-          <stop offset="0.35" stopColor="#f2c13a" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#efb92e" stopOpacity="0" />
-        </radialGradient>
-      </defs>
       {cities.map((c, i) => (
         <g key={c.name} transform={`translate(${c.x} ${c.y})`}>
           <g className="marker-fit">
@@ -92,7 +112,7 @@ function Markers({ cities, onPick }) {
               onKeyDown={e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(c.name))}
             >
               <circle className="marker-hit" r="22" />
-              <circle className="marker-dot" r="11" fill="url(#city-glow)" />
+              <MarkerArt style={TRIAL[c.name] ?? "pin"} />
             </g>
           </g>
         </g>
@@ -101,13 +121,10 @@ function Markers({ cities, onPick }) {
   );
 }
 
-/* Full-page white card with the city's name. Photos go here later. */
+/* Full-page white card with the city's name; a click anywhere closes it. Photos go here later. */
 function City({ name, onClose }) {
   return (
-    <div className="city" role="dialog" aria-label={name} onClick={e => e.stopPropagation()}>
-      <button className="city-close" onClick={onClose} aria-label="Close">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
-      </button>
+    <div className="city" role="dialog" aria-label={name} onClick={e => { e.stopPropagation(); onClose(); }}>
       <h2 className="city-name">{name}</h2>
     </div>
   );
