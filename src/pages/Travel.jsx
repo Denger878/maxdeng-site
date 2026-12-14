@@ -18,7 +18,7 @@ const byId = Object.fromEntries(countries.map(c => [c.id, c]));
  */
 const GROUPS = {
   na:     { x: 21, y: 52, u: 0.8 },
-  europe: { x: 54.1, y: 31, u: 0.5 },
+  europe: { x: 52.6, y: 31, u: 0.45 },
   asia:   { x: 84, y: 40, u: 0.55 },
 };
 
@@ -27,7 +27,7 @@ const PLACES = [
   { id: "usa" },
   { id: "mexico" },
   { id: "cuba",        k: 1.4 },
-  { id: "turks",       k: 5, dx: 1, dy: -5 },
+  { id: "turks",       k: 5, dx: -3, dy: -0.5 },
   { id: "bermuda",     k: 30 },
   { id: "ireland",     dx: 2 },
   { id: "england" },
@@ -37,6 +37,7 @@ const PLACES = [
   { id: "spain" },
   { id: "andorra",     k: 4.5 },
   { id: "china" },
+  { id: "taiwan" },
   { id: "japan" },
 ];
 
@@ -49,6 +50,9 @@ const NEIGHBOURS = [
 /* Width of the border gap in px: wide in North America, narrower in smaller-drawn Europe. */
 const GAP = { na: 14, europe: 8 };
 const gapOf = id => GAP[byId[id].group] ?? 14;
+/* Narrower gap for some borders (px); these outlines fit point for point. */
+const PAIR_GAP = { "spain|portugal": 5 };
+const pairGap = (a, b) => PAIR_GAP[`${a}|${b}`] ?? PAIR_GAP[`${b}|${a}`] ?? gapOf(a);
 
 const neighboursOf = id => NEIGHBOURS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []));
 const kOf = Object.fromEntries(PLACES.map(p => [p.id, p.k ?? 1]));
@@ -83,7 +87,7 @@ function placement(p) {
 /* How big each country gets when clicked, relative to the default focus box. */
 /* Extra space under the name for shapes that reach right up to it. */
 const NAME_GAP = { andorra: 22 };
-const FOCUS_SCALE = { bermuda: 1, switzerland: 1, mexico: 1, turks: 1, andorra: 1 };
+const FOCUS_SCALE = { taiwan: 1, bermuda: 1, switzerland: 1, mexico: 1, turks: 1, andorra: 1 };
 const FOCUS_DEFAULT = 1.3;
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -138,7 +142,9 @@ function Trim({ country, clipId, clipD, groupRef, hidden }) {
           const n = byId[id], b = box(n), k = kOf[id];
           const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
           const t = k === 1 ? undefined : `translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`;
-          return <path key={id} d={n.d} transform={t} />;
+          const ratio = pairGap(country.id, id) / gapOf(country.id);
+          const style = ratio === 1 ? undefined : { strokeWidth: `calc(var(--gap) * ${ratio})` };
+          return <path key={id} d={n.d} transform={t} style={style} />;
         })}
       </g>
     </>
@@ -183,7 +189,7 @@ const PIN = pinPath(PIN_R, PIN_H);
 function Markers({ cities, onPick, groupRef }) {
   return (
     <g className="markers" ref={groupRef}>
-      {cities.map((c, i) => (
+      {[...cities].sort((a, b) => a.y - b.y).map((c, i) => (
         <g key={c.name} transform={`translate(${c.x} ${c.y})`}>
           <g className="marker-fit">
             <g
@@ -232,13 +238,22 @@ function Focus({ country, fromRect, onClosed }) {
     if (!hasCities) return;
     const svg = svgRef.current;
     const fit = () => {
-      const s = `scale(${1 / pxPerUnit(svg)})`;
-      svg.querySelectorAll(".marker-fit").forEach(g => g.setAttribute("transform", s));
+      const px = pxPerUnit(svg);
+      // Same order as Markers draws them. Pins crowded together get a little smaller,
+      // and each click circle stops short of its neighbour's, so every pin can be hit.
+      const pts = [...country.cities].sort((a, b) => a.y - b.y);
+      const hits = svg.querySelectorAll(".marker-hit");
+      svg.querySelectorAll(".marker-fit").forEach((g, i) => {
+        const nearest = Math.min(Infinity, ...pts.filter((_, j) => j !== i).map(q => Math.hypot(q.x - pts[i].x, q.y - pts[i].y) * px));
+        const size = Math.max(0.7, Math.min(1, nearest / 26));
+        g.setAttribute("transform", `scale(${size / px})`);
+        hits[i].setAttribute("r", Math.max(10, Math.min(24, nearest / 2 / size)).toFixed(1));
+      });
     };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [hasCities]);
+  }, [hasCities, country.cities]);
 
   // Grow from the shape's spot in the grid to the centre.
   useLayoutEffect(() => {
@@ -311,7 +326,7 @@ function Focus({ country, fromRect, onClosed }) {
 }
 
 /* Most a shape's edge may move on hover: 5px, or less next to a narrow border gap. */
-const hoverPx = id => (neighboursOf(id).length ? Math.min(5, 0.4 * gapOf(id)) : 5);
+const hoverPx = id => Math.min(5, ...neighboursOf(id).map(n => 0.4 * pairGap(id, n)));
 
 export default function Travel() {
   const [focus, setFocus] = useState(null); // { id, rect }

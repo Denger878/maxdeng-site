@@ -19,6 +19,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { geoMercator, geoConicConformal, geoPath, geoArea } from "d3-geo";
+import polygonClipping from "polygon-clipping";
 
 const COUNTRIES = [
   // keep: [minLon, minLat, maxLon, maxLat], parts outside are dropped (far-off territories)
@@ -37,7 +38,9 @@ const COUNTRIES = [
   { id: "england",      name: "England",          ne: "England",  keep: [-6.5, 49.8, 2, 56], group: "europe" },
   { id: "ireland",      name: "Ireland",          ne: "Ireland", group: "europe" },
   { id: "switzerland",  name: "Switzerland",      ne: "Switzerland", group: "europe" },
-  { id: "china",        name: "China",            ne: "China", group: "asia" },
+  // with: other map units merged in; minPart: keep smaller islands (Hainan)
+  { id: "china",        name: "China",            ne: "China", with: ["Hong Kong", "Macao"], minPart: 0.002, group: "asia" },
+  { id: "taiwan",       name: "Taiwan",           ne: "Taiwan", keep: [119, 21, 123, 26], group: "asia" },
   { id: "japan",        name: "Japan",            ne: "Japan",    keep: [128, 30, 146, 46], group: "asia" },
 ];
 
@@ -59,6 +62,33 @@ const CITIES = {
     ["Cascais",   -9.4215, 38.6979],
     ["Lagos",     -8.6731, 37.1028],
   ],
+  mexico: [
+    ["Cancún",    -86.8515, 21.1619],
+  ],
+  england: [
+    ["Manchester", -2.2426, 53.4808],
+  ],
+  ireland: [
+    ["Dublin",    -6.2603, 53.3498],
+  ],
+  china: [
+    ["Beijing",   116.4074, 39.9042],
+    ["Taiyuan",   112.5489, 37.8706],
+    ["Yunnan",    102.8329, 24.8801],
+    ["Guangzhou", 113.2644, 23.1291],
+    ["Hong Kong", 114.1694, 22.3193],
+    ["Hainan",    109.8,    19.2],
+  ],
+  taiwan: [
+    ["Taipei",    121.5654, 25.0330],
+  ],
+  japan: [
+    ["Tokyo",     139.6917, 35.6895],
+    ["Hakone",    139.1069, 35.2324],
+    ["Kyoto",     135.7681, 35.0116],
+    ["Osaka",     135.5023, 34.6937],
+    ["Nara",      135.8048, 34.6851],
+  ],
 };
 
 // Lambert conformal conic for North America: Canada's Arctic stays modest and the
@@ -75,8 +105,11 @@ const DETAIL = { cuba: true, switzerland: "CHE", andorra: "AND", bermuda: "BMU",
 // Bermuda's source outline is stepped like pixels; round those steps off.
 const SMOOTH = { bermuda: 2, andorra: 1 };
 const DETAIL_STEP = 0.0025; // about 2px when the clicked view is ~800px across
-// Places that keep every point of their source outline.
-const FULL_DETAIL = { andorra: 0.0003 };
+// Finer point spacing for some places (fraction of the shape's size; default MIN_STEP).
+const FULL_DETAIL = { andorra: 0.0003, taiwan: 0.002, portugal: 0.0025, spain: 0.003, france: 0.004 };
+// Puzzle-fit borders: [a, b] makes a's side of the border follow b's outline point for
+// point (after simplifying), so the two edges are identical and the gap is even.
+const SNAP = [["france", "switzerland"], ["spain", "portugal"]];
 // Turn a shape clockwise by this many degrees about its own centre.
 const ROTATE = { bermuda: 30 };
 
@@ -98,10 +131,11 @@ function polygonsOf(geom) {
 /* Signed areas from d3 are on the sphere; good enough to rank island sizes. */
 function keepParts(c, geom) {
   let polys = polygonsOf(geom);
+  const minPart = c.minPart ?? MIN_PART;
   if (c.keep) polys = polys.filter(p => inside(p[0][0], c.keep));
   const areas = polys.map(p => geoArea({ type: "Polygon", coordinates: p }));
   const max = Math.max(...areas);
-  return { type: "MultiPolygon", coordinates: polys.filter((_, i) => areas[i] >= max * MIN_PART) };
+  return { type: "MultiPolygon", coordinates: polys.filter((_, i) => areas[i] >= max * minPart) };
 }
 
 /* Chaikin corner cutting on every ring of a path: rounds off stair steps. */
@@ -145,7 +179,13 @@ function simplifyPath(d, size, minStep = MIN_STEP) {
 const geoms = Object.fromEntries(COUNTRIES.map(c => {
   const f = features.find(f => f.properties.NAME === c.ne);
   if (!f) throw new Error(`not found: ${c.ne}`);
-  return [c.id, keepParts(c, f.geometry)];
+  let geom = f.geometry;
+  if (c.with) {
+    const extra = c.with.map(n => features.find(f => f.properties.NAME === n).geometry);
+    // polygon-clipping winds rings the opposite way to d3-geo; rewind fixes that.
+    geom = rewind({ type: "MultiPolygon", coordinates: polygonClipping.union(...[geom, ...extra].map(polygonsOf)) });
+  }
+  return [c.id, keepParts(c, geom)];
 }));
 
 /* Turn every point of a path by deg (clockwise on screen) about (cx, cy). */
@@ -200,6 +240,62 @@ const result = COUNTRIES.map(c => {
     }),
   };
 });
+
+/* Rings of a path as arrays of [x, y]. */
+const ringsOf = d => [...d.matchAll(/M([^Z]*)Z/g)].map(m => m[1].split("L").map(s => s.split(",").map(Number)));
+const pathOf = rings => rings.map(r => "M" + r.map(p => p.join(",")).join("L") + "Z").join("");
+
+function segDist([px, py], [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+const ringLen = pts => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+
+/* Replace each stretch of a's outline lying along b's outline with b's own points. */
+function snap(a, b, tol) {
+  const bRings = ringsOf(b.d);
+  const near = p => {
+    let best = null;
+    bRings.forEach((r, ri) => r.forEach((q, i) => {
+      const dist = segDist(p, q, r[(i + 1) % r.length]);
+      if (!best || dist < best.dist) best = { dist, ri };
+    }));
+    return best;
+  };
+  const nearestVertex = (r, p) => r.reduce((bi, q, i) => (Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(r[bi][0] - p[0], r[bi][1] - p[1]) ? i : bi), 0);
+  let changed = 0;
+  const rings = ringsOf(a.d).map(ring => {
+    const hits = ring.map(p => near(p));
+    const isNear = hits.map(h => h.dist < tol);
+    if (!isNear.some(Boolean) || isNear.every(Boolean)) return ring;
+    const start = isNear.findIndex(n => !n);
+    const R = [...ring.slice(start), ...ring.slice(0, start)], N = [...isNear.slice(start), ...isNear.slice(0, start)];
+    const H = [...hits.slice(start), ...hits.slice(0, start)];
+    const out = [];
+    for (let i = 0; i < R.length;) {
+      if (!N[i]) { out.push(R[i++]); continue; }
+      let e = i;
+      while (e + 1 < R.length && N[e + 1]) e++;
+      if (e === i) { out.push(R[i++]); continue; }
+      const br = bRings[H[i].ri], n = br.length;
+      const js = nearestVertex(br, R[i]), je = nearestVertex(br, R[e]);
+      const fwd = [], bwd = [];
+      for (let j = js; ; j = (j + 1) % n) { fwd.push(br[j]); if (j === je) break; }
+      for (let j = js; ; j = (j - 1 + n) % n) { bwd.push(br[j]); if (j === je) break; }
+      const L = ringLen(R.slice(i, e + 1));
+      out.push(...(Math.abs(ringLen(fwd) - L) < Math.abs(ringLen(bwd) - L) ? fwd : bwd));
+      changed += e - i + 1;
+      i = e + 1;
+    }
+    return out;
+  });
+  a.d = pathOf(rings);
+  console.log(`snapped ${changed} points of ${a.id} to ${b.id}`);
+}
+
+const byId = Object.fromEntries(result.map(r => [r.id, r]));
+for (const [a, b] of SNAP) snap(byId[a], byId[b], 0.12);
 
 const out = `// Generated by scripts/build-countries.mjs from Natural Earth (public domain); finer outlines
 // for Switzerland, Andorra, Bermuda and Turks and Caicos from geoBoundaries (CC BY 4.0). Don't edit by hand.
