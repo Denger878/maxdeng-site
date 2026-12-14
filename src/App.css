@@ -245,7 +245,6 @@ body {
 
 .markers path.m-pin { fill: #f0bc2a; stroke: #b8901f; stroke-width: 0.8; }
 .m-eye { fill: #2b2a27; }
-.m-shadow { fill: #000; opacity: 0.22; }
 
 /* City card: all white, big name in the middle; click anywhere to close. */
 .city {

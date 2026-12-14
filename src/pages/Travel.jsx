@@ -95,7 +95,6 @@ function Markers({ cities, onPick, groupRef }) {
               onKeyDown={e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(c.name))}
             >
               <circle className="marker-hit" cy={-PIN_H} r="24" />
-              <ellipse className="m-shadow" rx="4" ry="1.4" />
               <path className="m-pin" d={PIN} />
               <circle className="m-eye" cy={-PIN_H} r="3.8" />
             </g>
