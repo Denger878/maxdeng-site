@@ -27,7 +27,7 @@ const PLACES = [
   { id: "usa" },
   { id: "mexico" },
   { id: "cuba",        k: 1.4 },
-  { id: "turks",       k: 13, dx: 1, dy: -5 },
+  { id: "turks",       k: 5, dx: 1, dy: -5 },
   { id: "bermuda",     k: 30 },
   { id: "ireland",     dx: 2 },
   { id: "england" },
@@ -81,6 +81,8 @@ function placement(p) {
 }
 
 /* How big each country gets when clicked, relative to the default focus box. */
+/* Extra space under the name for shapes that reach right up to it. */
+const NAME_GAP = { andorra: 22 };
 const FOCUS_SCALE = { bermuda: 1, switzerland: 1, mexico: 1, turks: 1, andorra: 1 };
 const FOCUS_DEFAULT = 1.3;
 
@@ -143,17 +145,15 @@ function Trim({ country, clipId, clipD, groupRef, hidden }) {
   );
 }
 
-/* Scattered little islands: a click anywhere in this padded box around them counts. */
-const HIT_PAD = { turks: 0.3, bermuda: 0.35 };
+/* Scattered little islands: a click a few px off their coast still counts. */
+const HIT_PAD = { turks: true, bermuda: true };
 
 /* A country on the map, trimmed along its land borders. */
 function MapShape({ country, pathRef }) {
-  const pad = HIT_PAD[country.id];
-  const b = box(country), m = pad && pad * Math.max(b.w, b.h);
   return (
     <svg viewBox={country.viewBox} className="travel-svg" aria-hidden="true">
-      {pad && <rect className="travel-hit" x={b.x - m} y={b.y - m} width={b.w + 2 * m} height={b.h + 2 * m} />}
       <path ref={pathRef} d={country.d} />
+      {HIT_PAD[country.id] && <path className="travel-hit" d={country.d} />}
       <Trim country={country} clipId={`clip-${country.id}`} clipD={country.d} />
     </svg>
   );
@@ -296,7 +296,7 @@ function Focus({ country, fromRect, onClosed }) {
     <div className="focus" role="dialog" aria-label={country.name} onClick={close}>
       <div className="focus-backdrop" ref={backdropRef} />
       <div className="focus-stage">
-        <p className="focus-name" ref={nameRef}>{country.name}</p>
+        <p className="focus-name" ref={nameRef} style={{ marginBottom: NAME_GAP[country.id] }}>{country.name}</p>
         <div className="focus-shape" ref={shapeRef} style={{ "--f": FOCUS_SCALE[country.id] ?? FOCUS_DEFAULT }}>
           <Shape country={country} className="focus-svg" pathRef={pathRef} svgRef={svgRef} onClick={e => e.stopPropagation()}>
             <Trim country={country} clipId={`focus-clip-${country.id}`} clipD={country.d} groupRef={trimRef} hidden />

@@ -187,7 +187,16 @@ body {
 }
 /* Hover darkens and grows a touch: --hover is set per country in Travel.jsx so the
    edge moves at most a few px and the border gap never closes. */
-.travel-hit { fill: transparent; pointer-events: all; }
+/* Invisible wide outline around scattered islands so near-misses still count. */
+.travel-svg path.travel-hit,
+.travel-cell:hover .travel-svg path.travel-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+}
 .travel-svg path {
   fill: #4a4844;
   pointer-events: visibleFill;

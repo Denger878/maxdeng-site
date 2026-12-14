@@ -73,8 +73,10 @@ const GROUPS = {
 // a code: that country's geoBoundaries file (the second argument's folder).
 const DETAIL = { cuba: true, switzerland: "CHE", andorra: "AND", bermuda: "BMU", turks: "TCA" };
 // Bermuda's source outline is stepped like pixels; round those steps off.
-const SMOOTH = { bermuda: 2 };
+const SMOOTH = { bermuda: 2, andorra: 1 };
 const DETAIL_STEP = 0.0025; // about 2px when the clicked view is ~800px across
+// Places that keep every point of their source outline.
+const FULL_DETAIL = { andorra: 0.0003 };
 // Turn a shape clockwise by this many degrees about its own centre.
 const ROTATE = { bermuda: 30 };
 
@@ -191,7 +193,7 @@ const result = COUNTRIES.map(c => {
     ...(c.group && { group: c.group }),
     // tight box around the shape, used as its viewBox (members of a group share units)
     viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(4)).join(" "),
-    d: simplifyPath(raw, Math.max(x1 - x0, y1 - y0), DETAIL[c.id] ? DETAIL_STEP : MIN_STEP),
+    d: simplifyPath(raw, Math.max(x1 - x0, y1 - y0), FULL_DETAIL[c.id] ?? (DETAIL[c.id] ? DETAIL_STEP : MIN_STEP)),
     cities: (CITIES[c.id] ?? []).map(([name, lon, lat]) => {
       const [x, y] = projection([lon, lat]);
       return { name, x: +x.toFixed(2), y: +y.toFixed(2) };
