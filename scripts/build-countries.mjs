@@ -16,16 +16,17 @@ import { geoMercator, geoConicConformal, geoPath, geoArea } from "d3-geo";
 
 const COUNTRIES = [
   // keep: [minLon, minLat, maxLon, maxLat], parts outside are dropped (far-off territories)
-  // Canada in Lambert conformal conic (how official Canadian maps draw it): the Arctic
-  // is squashed and the southern border curves, instead of Mercator's huge north.
-  { id: "canada",       name: "Canada",           ne: "Canada", projection: () => geoConicConformal().parallels([49, 77]).rotate([91.87, 0]) },
-  { id: "usa",          name: "United States",    ne: "United States of America", keep: [-125, 24, -66, 50] },
-  { id: "mexico",       name: "Mexico",           ne: "Mexico" },
+  // group: countries drawn together with one projection and a shared scale, so their
+  // borders line up when placed side by side (see GROUPS below).
+  { id: "canada",       name: "Canada",           ne: "Canada", group: "na" },
+  { id: "usa",          name: "United States",    ne: "United States of America", keep: [-125, 24, -66, 50], group: "na" },
+  { id: "mexico",       name: "Mexico",           ne: "Mexico", group: "na" },
   { id: "cuba",         name: "Cuba",             ne: "Cuba" },
   { id: "bermuda",      name: "Bermuda",          ne: "Bermuda" },
   { id: "turks",        name: "Turks and Caicos", ne: "Turks and Caicos Is." },
-  { id: "spain",        name: "Spain",            ne: "Spain",    keep: [-10, 36, 5, 44] },
-  { id: "portugal",     name: "Portugal",         ne: "Portugal", keep: [-10, 36, -6, 43] },
+  { id: "spain",        name: "Spain",            ne: "Spain",    keep: [-10, 36, 5, 44], group: "iberia" },
+  { id: "portugal",     name: "Portugal",         ne: "Portugal", keep: [-10, 36, -6, 43], group: "iberia" },
+  { id: "andorra",      name: "Andorra",          ne: "Andorra" },
   { id: "france",       name: "France",           ne: "France",   keep: [-6, 41, 10, 52] },
   { id: "england",      name: "England",          ne: "England",  keep: [-6.5, 49.8, 2, 56] },
   { id: "ireland",      name: "Ireland",          ne: "Ireland" },
@@ -54,9 +55,16 @@ const CITIES = {
   ],
 };
 
+// Lambert conformal conic for North America: Canada's Arctic stays modest and the
+// 49th parallel curves gently, like most maps of the continent.
+const GROUPS = {
+  na: () => geoConicConformal().parallels([33, 65]).rotate([98, 0]),
+  iberia: () => geoMercator(),
+};
+
 const BOX = 100;          // every outline is fitted into a 100×100 viewBox
 const MIN_PART = 0.004;   // drop islands smaller than 0.4% of the country's largest part
-const MIN_STEP = 0.6;     // drop points closer than this (viewBox units) to the last kept one
+const MIN_STEP = 0.006;   // drop points closer than this (fraction of the shape's size) to the last kept one
 
 const src = process.argv[2];
 if (!src) throw new Error("usage: node scripts/build-countries.mjs map_units.geojson");
@@ -77,33 +85,47 @@ function keepParts(c, geom) {
   return { type: "MultiPolygon", coordinates: polys.filter((_, i) => areas[i] >= max * MIN_PART) };
 }
 
-/* Thin out points, then round to one decimal so the strings stay short. */
-function simplifyPath(d) {
+/* Thin out points, then round so the strings stay short (finer for small shapes in a group). */
+function simplifyPath(d, size) {
+  const step = MIN_STEP * size;
+  const dp = size < 50 ? 2 : 1;
   return d.replace(/M([^Z]*)Z/g, (_, body) => {
     const pts = body.split("L").map(s => s.split(",").map(Number));
     const out = [pts[0]];
     for (const p of pts.slice(1)) {
       const q = out[out.length - 1];
-      if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= MIN_STEP) out.push(p);
+      if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= step) out.push(p);
     }
     if (out.length < 3) return "";
-    return "M" + out.map(([x, y]) => `${+x.toFixed(1)},${+y.toFixed(1)}`).join("L") + "Z";
+    return "M" + out.map(([x, y]) => `${+x.toFixed(dp)},${+y.toFixed(dp)}`).join("L") + "Z";
   });
 }
 
-const result = COUNTRIES.map(c => {
+const geoms = Object.fromEntries(COUNTRIES.map(c => {
   const f = features.find(f => f.properties.NAME === c.ne);
   if (!f) throw new Error(`not found: ${c.ne}`);
-  const geom = keepParts(c, f.geometry);
-  const projection = (c.projection ? c.projection() : geoMercator()).fitExtent([[0, 0], [BOX, BOX]], geom);
+  return [c.id, keepParts(c, f.geometry)];
+}));
+
+/* A lone country is fitted to the frame by itself; a group is fitted as a whole. */
+function projectionFor(c) {
+  if (!c.group) return geoMercator().fitExtent([[0, 0], [BOX, BOX]], geoms[c.id]);
+  const members = COUNTRIES.filter(o => o.group === c.group).map(o => ({ type: "Feature", geometry: geoms[o.id] }));
+  return GROUPS[c.group]().fitExtent([[0, 0], [BOX, BOX]], { type: "FeatureCollection", features: members });
+}
+
+const result = COUNTRIES.map(c => {
+  const geom = geoms[c.id];
+  const projection = projectionFor(c);
   const raw = geoPath(projection)(geom);
   const [[x0, y0], [x1, y1]] = geoPath(projection).bounds(geom);
   return {
     id: c.id,
     name: c.name,
-    // tight box around the shape inside the 100×100 frame, used as its viewBox
-    viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(1)).join(" "),
-    d: simplifyPath(raw),
+    ...(c.group && { group: c.group }),
+    // tight box around the shape, used as its viewBox (members of a group share units)
+    viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(2)).join(" "),
+    d: simplifyPath(raw, Math.max(x1 - x0, y1 - y0)),
     cities: (CITIES[c.id] ?? []).map(([name, lon, lat]) => {
       const [x, y] = projection([lon, lat]);
       return { name, x: +x.toFixed(2), y: +y.toFixed(2) };

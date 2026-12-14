@@ -154,7 +154,7 @@ body {
   position: fixed;
   inset: 1.5vh 2vw 2vh;
   pointer-events: none;
-  container-type: size;   /* lets shapes size themselves off the area's height (cqh) */
+  container-type: size;   /* lets shapes size themselves off the area (cqh, cqw) */
 }
 
 /* The square box is click-through; only the painted shape catches the pointer,
@@ -163,8 +163,10 @@ body {
   position: absolute;
   left: var(--x);
   top: var(--y);
-  width: calc(var(--s) * 1cqh);
-  height: calc(var(--s) * 1cqh);
+  /* 1% of the area's height, or less when the window is narrower than 16:9 */
+  --unit: min(1cqh, 0.56cqw);
+  width: calc(var(--s) * var(--unit));
+  height: calc(var(--s) * var(--unit));
   translate: -50% -50%;
   display: flex;
   align-items: center;

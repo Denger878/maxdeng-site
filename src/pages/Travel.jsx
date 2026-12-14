@@ -5,31 +5,71 @@ import { countries } from "../data/countries.js";
 const byId = Object.fromEntries(countries.map(c => [c.id, c]));
 
 /*
- * Collage over the whole window. x/y: centre of the shape as % of the window's
- * width/height; s: size of its box as % of the window's height (not to scale).
- * Positions came from a packing pass on the real outlines (largest size with an
- * even gap, big four kept apart, clear of the tab bar), then were checked by eye.
+ * Laid out roughly like a world map: North America on the left, the Caribbean
+ * next to it, Europe in the middle, China and Japan on the right.
+ *
+ * Lone countries: x/y is the centre of the shape as % of the window's width/height,
+ * s the size of its box in units (1 unit = 1% of the window's height, less on
+ * narrow windows so nothing collides; see --unit in App.css). Not to scale.
+ *
+ * Groups are drawn to one shared scale so their borders line up: x/y is the centre
+ * of the whole group, u the units per map unit, and each member can be nudged by
+ * dx/dy (in units) to leave a gap between borders.
  * Order here is also the order they fade in.
  */
+const GROUPS = {
+  na:     { x: 21, y: 53, u: 0.83 },
+  iberia: { x: 61, y: 82, u: 0.32 },
+};
+
 const PLACES = [
-  { id: "canada",      x: 36.0, y: 35.0, s: 37 },
-  { id: "switzerland", x: 55.6, y: 23.6, s: 18 },
-  { id: "china",       x: 73.1, y: 80.1, s: 39 },
-  { id: "portugal",    x: 7.9, y: 29.2, s: 22 },
-  { id: "usa",         x: 77.8, y: 17.4, s: 34 },
-  { id: "cuba",        x: 49.6, y: 90.9, s: 26 },
-  { id: "ireland",     x: 90.0, y: 87.4, s: 18 },
-  { id: "japan",       x: 89.7, y: 33.1, s: 30 },
-  { id: "france",      x: 67.3, y: 49.5, s: 26 },
-  { id: "spain",       x: 34.6, y: 77.8, s: 28 },
-  { id: "bermuda",     x: 19.0, y: 22.5, s: 16 },
-  { id: "england",     x: 53.3, y: 63.1, s: 23 },
-  { id: "turks",       x: 10.8, y: 57.6, s: 22 },
-  { id: "mexico",      x: 12.1, y: 83.9, s: 30 },
+  { id: "canada",      dy: -3 },
+  { id: "usa" },
+  { id: "mexico",      dy: 3 },
+  { id: "bermuda",     x: 43, y: 29, s: 14 },
+  { id: "turks",       x: 46, y: 58, s: 17 },
+  { id: "cuba",        x: 41, y: 80, s: 22 },
+  { id: "ireland",     x: 55.5, y: 21, s: 17 },
+  { id: "england",     x: 63.5, y: 19, s: 20 },
+  { id: "france",      x: 64, y: 46, s: 25 },
+  { id: "switzerland", x: 73.5, y: 40, s: 12 },
+  { id: "andorra",     x: 68, y: 63, s: 5 },
+  { id: "portugal",    dx: -1.5 },
+  { id: "spain" },
+  { id: "japan",       x: 89, y: 29, s: 32 },
+  { id: "china",       x: 84.5, y: 71, s: 37 },
 ];
 
+const box = c => {
+  const [x, y, w, h] = c.viewBox.split(" ").map(Number);
+  return { x, y, w, h };
+};
+
+/* Union of a group's viewBoxes: its members are positioned around this centre. */
+const groupCentre = Object.fromEntries(Object.keys(GROUPS).map(g => {
+  const bs = countries.filter(c => c.group === g).map(box);
+  const x0 = Math.min(...bs.map(b => b.x)), x1 = Math.max(...bs.map(b => b.x + b.w));
+  const y0 = Math.min(...bs.map(b => b.y)), y1 = Math.max(...bs.map(b => b.y + b.h));
+  return [g, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }];
+}));
+
+/* CSS position and size for one place. Inside a group, the box is sized so the svg's
+ * scale is exactly u, and centred where the shape sits in the group's map. */
+function placement(p) {
+  const c = byId[p.id];
+  if (!c.group) return { "--x": `${p.x}%`, "--y": `${p.y}%`, "--s": p.s };
+  const g = GROUPS[c.group], o = groupCentre[c.group], b = box(c);
+  const dx = (b.x + b.w / 2 - o.x) * g.u + (p.dx ?? 0);
+  const dy = (b.y + b.h / 2 - o.y) * g.u + (p.dy ?? 0);
+  return {
+    "--x": `calc(${g.x}% + ${dx.toFixed(2)} * var(--unit))`,
+    "--y": `calc(${g.y}% + ${dy.toFixed(2)} * var(--unit))`,
+    "--s": +(Math.max(b.w, b.h) * g.u).toFixed(2),
+  };
+}
+
 /* How big each country gets when clicked, relative to the default focus box. */
-const FOCUS_SCALE = { bermuda: 1, switzerland: 1, mexico: 1, turks: 1 };
+const FOCUS_SCALE = { bermuda: 1, switzerland: 1, mexico: 1, turks: 1, andorra: 1 };
 const FOCUS_DEFAULT = 1.3;
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -208,16 +248,16 @@ export default function Travel() {
 
   return (
     <div className="travel">
-      {PLACES.map(({ id, x, y, s: size }, i) => (
+      {PLACES.map((p, i) => (
         <button
-          key={id}
-          data-country={id}
-          className={`travel-cell ${focus?.id === id ? "is-focused" : ""}`}
-          style={{ "--x": `${x}%`, "--y": `${y}%`, "--s": size, animationDelay: `${i * 35}ms` }}
-          onClick={() => open(id)}
-          aria-label={byId[id].name}
+          key={p.id}
+          data-country={p.id}
+          className={`travel-cell ${focus?.id === p.id ? "is-focused" : ""}`}
+          style={{ ...placement(p), animationDelay: `${i * 35}ms` }}
+          onClick={() => open(p.id)}
+          aria-label={byId[p.id].name}
         >
-          <Shape country={byId[id]} className="travel-svg" pathRef={el => (paths.current[id] = el)} />
+          <Shape country={byId[p.id]} className="travel-svg" pathRef={el => (paths.current[p.id] = el)} />
         </button>
       ))}
 
