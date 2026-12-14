@@ -13,13 +13,13 @@ const byId = Object.fromEntries(countries.map(c => [c.id, c]));
  * size units per map unit (1 unit = 1% of the area's height, less on narrow
  * windows; see --unit in App.css).
  * PLACES: k enlarges a shape about its own centre (tiny islands, Andorra), so it
- * stays in its real spot but is big enough to see and click.
+ * stays in its real spot but is big enough to see and click; dx/dy (units) nudge it.
  * Order here is the paint order (later on top) and the order they fade in.
  */
 const GROUPS = {
-  na:     { x: 21, y: 52, u: 0.9 },
-  europe: { x: 59, y: 47, u: 0.72 },
-  asia:   { x: 83, y: 64, u: 0.5 },
+  na:     { x: 21, y: 52, u: 0.8 },
+  europe: { x: 56, y: 31, u: 0.5 },
+  asia:   { x: 84, y: 40, u: 0.55 },
 };
 
 const PLACES = [
@@ -27,17 +27,17 @@ const PLACES = [
   { id: "usa" },
   { id: "mexico" },
   { id: "cuba",        k: 1.4 },
-  { id: "turks",       k: 13 },
+  { id: "turks",       k: 13, dx: 1, dy: -5 },
   { id: "bermuda",     k: 30 },
-  { id: "ireland" },
+  { id: "ireland",     dx: 2 },
   { id: "england" },
   { id: "france" },
   { id: "switzerland" },
   { id: "portugal" },
   { id: "spain" },
-  { id: "andorra",     k: 3 },
+  { id: "andorra",     k: 4.5 },
   { id: "china" },
-  { id: "japan",       k: 1.5 },
+  { id: "japan" },
 ];
 
 /* Land borders. Along each one both countries are trimmed, leaving an even gap. */
@@ -67,8 +67,8 @@ const groupCentre = Object.fromEntries(Object.keys(GROUPS).map(g => {
 function placement(p) {
   const c = byId[p.id];
   const g = GROUPS[c.group], o = groupCentre[c.group], b = box(c);
-  const dx = (b.x + b.w / 2 - o.x) * g.u;
-  const dy = (b.y + b.h / 2 - o.y) * g.u;
+  const dx = (b.x + b.w / 2 - o.x) * g.u + (p.dx ?? 0);
+  const dy = (b.y + b.h / 2 - o.y) * g.u + (p.dy ?? 0);
   return {
     "--x": `calc(${g.x}% + ${dx.toFixed(2)} * var(--unit))`,
     "--y": `calc(${g.y}% + ${dy.toFixed(2)} * var(--unit))`,
@@ -113,7 +113,8 @@ function Shape({ country, className, pathRef, svgRef, onClick, children }) {
  * An enlarged neighbour (k) is drawn at its enlarged size, so the gap follows it.
  */
 function MapShape({ country, pathRef }) {
-  const near = neighboursOf(country.id);
+  // An enlarged country sits on top of its neighbours and is not trimmed itself.
+  const near = kOf[country.id] === 1 ? neighboursOf(country.id) : [];
   const clip = `clip-${country.id}`;
   return (
     <svg viewBox={country.viewBox} className="travel-svg" aria-hidden="true">
@@ -276,9 +277,27 @@ function Focus({ country, fromRect, onClosed }) {
   );
 }
 
+/* Most a shape's edge may move on hover: well under half the border gap (14px in App.css). */
+const HOVER_PX = 5;
+
 export default function Travel() {
   const [focus, setFocus] = useState(null); // { id, rect }
   const paths = useRef({});
+
+  // Hover growth per country: big shapes grow by a smaller factor, so every edge
+  // moves at most HOVER_PX and a gap to the neighbour always remains.
+  useLayoutEffect(() => {
+    const fit = () => {
+      for (const path of Object.values(paths.current)) {
+        const r = path.getBoundingClientRect();
+        const grow = Math.min(1.07, 1 + HOVER_PX / (Math.max(r.width, r.height) / 2 || 1));
+        path.closest(".travel-cell").style.setProperty("--hover", grow.toFixed(4));
+      }
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
 
   const open = id => setFocus({ id, rect: paths.current[id].getBoundingClientRect() });
   const onClosed = useCallback(() => setFocus(null), []);

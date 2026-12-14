@@ -183,8 +183,10 @@ body {
   width: 100%;
   height: 100%;
   overflow: visible;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* Hover only darkens (no growing), so a country never spills onto its neighbour. */
+/* Hover darkens and grows a touch: --hover is set per country in Travel.jsx so the
+   edge moves at most a few px and the border gap never closes. */
 .travel-svg path {
   fill: #4a4844;
   pointer-events: visibleFill;
@@ -201,11 +203,13 @@ body {
   pointer-events: none;
   transition: none;
 }
+.travel-cell:hover .travel-svg,
+.travel-cell:focus-visible .travel-svg { transform: scale(var(--hover, 1.02)); }
 .travel-cell:hover .travel-svg path,
 .travel-cell:focus-visible .travel-svg path { fill: #1f1e1c; }
 .travel-cell:focus-visible { outline: none; }
-/* Hidden while enlarged; still measured for the return trip. */
-.travel-cell.is-focused .travel-svg { visibility: hidden; }
+/* Hidden while enlarged, and pinned at resting size so it can be measured for the return trip. */
+.travel-cell.is-focused .travel-svg { visibility: hidden; transform: none; transition: none; }
 
 /* Clicked: white-out the page, centre the shape, name on top. */
 .focus {
