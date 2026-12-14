@@ -89,10 +89,13 @@ const DURATION = 450;
 const REST_FILL = "#4a4844"; // keep in step with .travel-svg path in App.css
 
 /* Transform that makes the `to` box look like it sits exactly on the `from` box. */
-function flip(from, to) {
+/* The element scales about its own centre (origin), which isn't always the shape's
+ * centre, so the translate allows for the offset between the two. */
+function flip(from, to, origin) {
   const s = from.width / to.width;
-  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const ox = origin.left + origin.width / 2, oy = origin.top + origin.height / 2;
+  const dx = from.left + from.width / 2 - ox - s * (to.left + to.width / 2 - ox);
+  const dy = from.top + from.height / 2 - oy - s * (to.top + to.height / 2 - oy);
   return `translate(${dx}px, ${dy}px) scale(${s})`;
 }
 
@@ -104,7 +107,7 @@ function restRect(id) {
 function Shape({ country, className, pathRef, svgRef, onClick, children }) {
   return (
     <svg ref={svgRef} viewBox={country.viewBox} className={className} aria-hidden={children ? undefined : "true"}>
-      <path ref={pathRef} d={country.dFocus ?? country.d} onClick={onClick} />
+      <path ref={pathRef} d={country.d} onClick={onClick} />
       {children}
     </svg>
   );
@@ -140,10 +143,16 @@ function Trim({ country, clipId, clipD, groupRef, hidden }) {
   );
 }
 
+/* Scattered little islands: a click anywhere in this padded box around them counts. */
+const HIT_PAD = { turks: 0.3, bermuda: 0.35 };
+
 /* A country on the map, trimmed along its land borders. */
 function MapShape({ country, pathRef }) {
+  const pad = HIT_PAD[country.id];
+  const b = box(country), m = pad && pad * Math.max(b.w, b.h);
   return (
     <svg viewBox={country.viewBox} className="travel-svg" aria-hidden="true">
+      {pad && <rect className="travel-hit" x={b.x - m} y={b.y - m} width={b.w + 2 * m} height={b.h + 2 * m} />}
       <path ref={pathRef} d={country.d} />
       <Trim country={country} clipId={`clip-${country.id}`} clipD={country.d} />
     </svg>
@@ -236,7 +245,7 @@ function Focus({ country, fromRect, onClosed }) {
     const to = pathRef.current.getBoundingClientRect();
     const anims = [
       shapeRef.current.animate(
-        [{ transform: flip(fromRect, to) }, { transform: "none" }],
+        [{ transform: flip(fromRect, to, shapeRef.current.getBoundingClientRect()) }, { transform: "none" }],
         { duration: DURATION, easing: EASE }
       ),
       nameRef.current.animate(
@@ -261,6 +270,7 @@ function Focus({ country, fromRect, onClosed }) {
     // Shrink with the border gaps already cut, so it lands exactly on the map's version.
     // The svg's stroke widths don't see the shrink, so pre-scale them to end at the gap.
     const rest = restRect(country.id);
+    const origin = shapeRef.current.getBoundingClientRect();
     if (trimRef.current) {
       trimRef.current.style.setProperty("--gap", `${gapOf(country.id) * to.width / rest.width}px`);
       trimRef.current.style.visibility = "visible";
@@ -268,7 +278,7 @@ function Focus({ country, fromRect, onClosed }) {
     backdropRef.current.animate([{ opacity: 1 }, { opacity: 0 }], opts);
     pathRef.current.animate([{ fill: REST_FILL }], opts);
     shapeRef.current
-      .animate([{ transform: "none" }, { transform: flip(rest, to) }], opts)
+      .animate([{ transform: "none" }, { transform: flip(rest, to, origin) }], opts)
       .finished.then(onClosed);
   }, [country.id, onClosed]);
 
@@ -289,7 +299,7 @@ function Focus({ country, fromRect, onClosed }) {
         <p className="focus-name" ref={nameRef}>{country.name}</p>
         <div className="focus-shape" ref={shapeRef} style={{ "--f": FOCUS_SCALE[country.id] ?? FOCUS_DEFAULT }}>
           <Shape country={country} className="focus-svg" pathRef={pathRef} svgRef={svgRef} onClick={e => e.stopPropagation()}>
-            <Trim country={country} clipId={`focus-clip-${country.id}`} clipD={country.dFocus ?? country.d} groupRef={trimRef} hidden />
+            <Trim country={country} clipId={`focus-clip-${country.id}`} clipD={country.d} groupRef={trimRef} hidden />
             {hasCities && <Markers cities={country.cities} onPick={setCity} groupRef={markersRef} />}
           </Shape>
         </div>

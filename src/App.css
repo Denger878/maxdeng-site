@@ -187,6 +187,7 @@ body {
 }
 /* Hover darkens and grows a touch: --hover is set per country in Travel.jsx so the
    edge moves at most a few px and the border gap never closes. */
+.travel-hit { fill: transparent; pointer-events: all; }
 .travel-svg path {
   fill: #4a4844;
   pointer-events: visibleFill;

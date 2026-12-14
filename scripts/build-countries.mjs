@@ -11,8 +11,9 @@
  *
  * To add cities, list them in CITIES as [name, longitude, latitude] and rebuild.
  *
- * Small places get a second, finer outline (dFocus) used only in the clicked view; see
- * DETAIL below. Natural Earth is too coarse for the tiniest ones, so those come from
+ * Small places are drawn at much finer detail (the same outline on the map and when
+ * clicked, so nothing jumps at the end of the zoom); see DETAIL below. Natural Earth
+ * is too coarse for the tiniest ones, so those come from
  * geoBoundaries (CC BY 4.0, https://www.geoboundaries.org), one file per country:
  *   curl -L -o AND.geojson https://github.com/wmgeolab/geoBoundaries/raw/main/releaseData/gbOpen/AND/ADM0/geoBoundaries-AND-ADM0.geojson
  */
@@ -68,12 +69,14 @@ const GROUPS = {
   asia: () => geoMercator(),
 };
 
-// Finer outline for the clicked view. true: Natural Earth at full detail;
+// Finer outlines for small places. true: Natural Earth at full detail;
 // a code: that country's geoBoundaries file (the second argument's folder).
 const DETAIL = { cuba: true, switzerland: "CHE", andorra: "AND", bermuda: "BMU", turks: "TCA" };
 // Bermuda's source outline is stepped like pixels; round those steps off.
 const SMOOTH = { bermuda: 2 };
-const FOCUS_STEP = 0.0025; // about 2px when the clicked view is ~800px across
+const DETAIL_STEP = 0.0025; // about 2px when the clicked view is ~800px across
+// Turn a shape clockwise by this many degrees about its own centre.
+const ROTATE = { bermuda: 30 };
 
 const BOX = 100;          // every outline is fitted into a 100×100 viewBox
 const MIN_PART = 0.004;   // drop islands smaller than 0.4% of the country's largest part
@@ -143,10 +146,20 @@ const geoms = Object.fromEntries(COUNTRIES.map(c => {
   return [c.id, keepParts(c, f.geometry)];
 }));
 
-function focusPath(c, projection, size) {
-  let d = geoPath(projection)(detailGeom(c));
-  if (SMOOTH[c.id]) d = smoothPath(d, SMOOTH[c.id]);
-  return simplifyPath(d, size, FOCUS_STEP);
+/* Turn every point of a path by deg (clockwise on screen) about (cx, cy). */
+function rotatePath(d, deg, cx, cy) {
+  const a = (deg * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  return d.replace(/(-?[\d.]+(?:e-?\d+)?),(-?[\d.]+(?:e-?\d+)?)/g, (_, x, y) => {
+    const dx = x - cx, dy = y - cy;
+    return `${cx + dx * cos - dy * sin},${cy + dx * sin + dy * cos}`;
+  });
+}
+
+/* Bounding box of a path's points. */
+function pathBounds(d) {
+  const xs = [], ys = [];
+  for (const m of d.matchAll(/(-?[\d.]+(?:e-?\d+)?),(-?[\d.]+(?:e-?\d+)?)/g)) { xs.push(+m[1]); ys.push(+m[2]); }
+  return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
 }
 
 function detailGeom(c) {
@@ -163,18 +176,22 @@ function projectionFor(c) {
 }
 
 const result = COUNTRIES.map(c => {
-  const geom = geoms[c.id];
+  const geom = DETAIL[c.id] ? detailGeom(c) : geoms[c.id];
   const projection = projectionFor(c);
-  const raw = geoPath(projection)(geom);
-  const [[x0, y0], [x1, y1]] = geoPath(projection).bounds(geom);
+  let raw = geoPath(projection)(geom);
+  if (SMOOTH[c.id]) raw = smoothPath(raw, SMOOTH[c.id]);
+  if (ROTATE[c.id]) {
+    const [[a0, b0], [a1, b1]] = pathBounds(raw);
+    raw = rotatePath(raw, ROTATE[c.id], (a0 + a1) / 2, (b0 + b1) / 2);
+  }
+  const [[x0, y0], [x1, y1]] = pathBounds(raw);
   return {
     id: c.id,
     name: c.name,
     ...(c.group && { group: c.group }),
     // tight box around the shape, used as its viewBox (members of a group share units)
     viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(4)).join(" "),
-    d: simplifyPath(raw, Math.max(x1 - x0, y1 - y0)),
-    ...(DETAIL[c.id] && { dFocus: focusPath(c, projection, Math.max(x1 - x0, y1 - y0)) }),
+    d: simplifyPath(raw, Math.max(x1 - x0, y1 - y0), DETAIL[c.id] ? DETAIL_STEP : MIN_STEP),
     cities: (CITIES[c.id] ?? []).map(([name, lon, lat]) => {
       const [x, y] = projection([lon, lat]);
       return { name, x: +x.toFixed(2), y: +y.toFixed(2) };
