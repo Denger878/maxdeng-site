@@ -65,7 +65,38 @@ function pxPerUnit(svg) {
 }
 
 /*
- * One gold dot per city with a slow ring breathing out of it. Each sits in a group scaled by --k (set from JS) so it
+ * Marker styles on trial: each city shows one so they can be compared side by side.
+ * Every style has a dark edge or solid gold, so it reads on the dark shape and on white.
+ * Once one is picked, everything uses it and this map goes away.
+ */
+const TRIAL = {
+  Madrid: "ripple",   Barcelona: "ripple",
+  Zaragoza: "rim",    Girona: "rim",
+  Sevilla: "target",  Segovia: "target",
+  Salamanca: "diamond", Toledo: "diamond",
+  "Ávila": "halo",
+};
+
+/* Drawn in screen pixels around (0, 0); the group around it undoes the svg's scale. */
+function MarkerArt({ style }) {
+  switch (style) {
+    case "ripple":  // solid gold ring rippling out of a gold dot
+      return (<><circle className="m-ripple" r="6" /><circle className="m-gold" r="5" /></>);
+    case "rim":     // gold dot with a dark rim
+      return <circle className="m-gold m-dark-edge" r="6" />;
+    case "target":  // gold dot inside a solid gold ring
+      return (<><circle className="m-ring-solid" r="9.5" /><circle className="m-gold" r="4" /></>);
+    case "diamond": // small gold diamond with a dark rim
+      return <rect className="m-gold m-dark-edge" x="-5" y="-5" width="10" height="10" rx="1.2" transform="rotate(45)" />;
+    case "halo":    // gold dot on a soft dark disc
+      return (<><circle className="m-halo" r="11" /><circle className="m-gold" r="5" /></>);
+    default:
+      return null;
+  }
+}
+
+/*
+ * One marker per city. Each sits in a group scaled by --k (set from JS) so it
  * stays the same size on screen whatever the country's size. The invisible circle
  * around it is the click target, so a near miss still counts.
  */
@@ -85,8 +116,7 @@ function Markers({ cities, onPick, groupRef }) {
               onKeyDown={e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(c.name))}
             >
               <circle className="marker-hit" r="22" />
-              <circle className="m-wave" r="6" />
-              <circle className="m-core" r="5" />
+              <MarkerArt style={TRIAL[c.name] ?? "ripple"} />
             </g>
           </g>
         </g>
