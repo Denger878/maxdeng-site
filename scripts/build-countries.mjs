@@ -21,18 +21,18 @@ const COUNTRIES = [
   { id: "canada",       name: "Canada",           ne: "Canada", group: "na" },
   { id: "usa",          name: "United States",    ne: "United States of America", keep: [-125, 24, -66, 50], group: "na" },
   { id: "mexico",       name: "Mexico",           ne: "Mexico", group: "na" },
-  { id: "cuba",         name: "Cuba",             ne: "Cuba" },
-  { id: "bermuda",      name: "Bermuda",          ne: "Bermuda" },
-  { id: "turks",        name: "Turks and Caicos", ne: "Turks and Caicos Is." },
-  { id: "spain",        name: "Spain",            ne: "Spain",    keep: [-10, 36, 5, 44], group: "iberia" },
-  { id: "portugal",     name: "Portugal",         ne: "Portugal", keep: [-10, 36, -6, 43], group: "iberia" },
-  { id: "andorra",      name: "Andorra",          ne: "Andorra" },
-  { id: "france",       name: "France",           ne: "France",   keep: [-6, 41, 10, 52] },
-  { id: "england",      name: "England",          ne: "England",  keep: [-6.5, 49.8, 2, 56] },
-  { id: "ireland",      name: "Ireland",          ne: "Ireland" },
-  { id: "switzerland",  name: "Switzerland",      ne: "Switzerland" },
-  { id: "china",        name: "China",            ne: "China" },
-  { id: "japan",        name: "Japan",            ne: "Japan",    keep: [128, 30, 146, 46] },
+  { id: "cuba",         name: "Cuba",             ne: "Cuba", group: "na" },
+  { id: "bermuda",      name: "Bermuda",          ne: "Bermuda", group: "na" },
+  { id: "turks",        name: "Turks and Caicos", ne: "Turks and Caicos Is.", group: "na" },
+  { id: "spain",        name: "Spain",            ne: "Spain",    keep: [-10, 36, 5, 44], group: "europe" },
+  { id: "portugal",     name: "Portugal",         ne: "Portugal", keep: [-10, 36, -6, 43], group: "europe" },
+  { id: "andorra",      name: "Andorra",          ne: "Andorra", group: "europe" },
+  { id: "france",       name: "France",           ne: "France",   keep: [-6, 41, 10, 52], group: "europe" },
+  { id: "england",      name: "England",          ne: "England",  keep: [-6.5, 49.8, 2, 56], group: "europe" },
+  { id: "ireland",      name: "Ireland",          ne: "Ireland", group: "europe" },
+  { id: "switzerland",  name: "Switzerland",      ne: "Switzerland", group: "europe" },
+  { id: "china",        name: "China",            ne: "China", group: "asia" },
+  { id: "japan",        name: "Japan",            ne: "Japan",    keep: [128, 30, 146, 46], group: "asia" },
 ];
 
 // Markers shown when a country is clicked. Projected with the same map as the outline.
@@ -59,7 +59,8 @@ const CITIES = {
 // 49th parallel curves gently, like most maps of the continent.
 const GROUPS = {
   na: () => geoConicConformal().parallels([33, 65]).rotate([98, 0]),
-  iberia: () => geoMercator(),
+  europe: () => geoMercator(),
+  asia: () => geoMercator(),
 };
 
 const BOX = 100;          // every outline is fitted into a 100×100 viewBox
@@ -88,7 +89,8 @@ function keepParts(c, geom) {
 /* Thin out points, then round so the strings stay short (finer for small shapes in a group). */
 function simplifyPath(d, size) {
   const step = MIN_STEP * size;
-  const dp = size < 50 ? 2 : 1;
+  // enough decimals for about 1/1000 of the shape's size (tiny islands in a big group need more)
+  const dp = Math.max(1, Math.ceil(3 - Math.log10(size)));
   return d.replace(/M([^Z]*)Z/g, (_, body) => {
     const pts = body.split("L").map(s => s.split(",").map(Number));
     const out = [pts[0]];
@@ -124,7 +126,7 @@ const result = COUNTRIES.map(c => {
     name: c.name,
     ...(c.group && { group: c.group }),
     // tight box around the shape, used as its viewBox (members of a group share units)
-    viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(2)).join(" "),
+    viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(4)).join(" "),
     d: simplifyPath(raw, Math.max(x1 - x0, y1 - y0)),
     cities: (CITIES[c.id] ?? []).map(([name, lon, lat]) => {
       const [x, y] = projection([lon, lat]);

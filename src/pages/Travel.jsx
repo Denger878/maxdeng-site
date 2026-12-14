@@ -5,40 +5,49 @@ import { countries } from "../data/countries.js";
 const byId = Object.fromEntries(countries.map(c => [c.id, c]));
 
 /*
- * Laid out roughly like a world map: North America on the left, the Caribbean
- * next to it, Europe in the middle, China and Japan on the right.
+ * Laid out like a world map. Each group (see build-countries.mjs) is drawn to one
+ * shared scale, so neighbours meet exactly; MapShape trims both sides of every
+ * land border, leaving the same gap all along it.
  *
- * Lone countries: x/y is the centre of the shape as % of the window's width/height,
- * s the size of its box in units (1 unit = 1% of the window's height, less on
- * narrow windows so nothing collides; see --unit in App.css). Not to scale.
- *
- * Groups are drawn to one shared scale so their borders line up: x/y is the centre
- * of the whole group, u the units per map unit, and each member can be nudged by
- * dx/dy (in units) to leave a gap between borders.
- * Order here is also the order they fade in.
+ * GROUPS: x/y is the centre of the group as % of the area's width/height, u the
+ * size units per map unit (1 unit = 1% of the area's height, less on narrow
+ * windows; see --unit in App.css).
+ * PLACES: k enlarges a shape about its own centre (tiny islands, Andorra), so it
+ * stays in its real spot but is big enough to see and click.
+ * Order here is the paint order (later on top) and the order they fade in.
  */
 const GROUPS = {
-  na:     { x: 21, y: 53, u: 0.83 },
-  iberia: { x: 61, y: 82, u: 0.32 },
+  na:     { x: 21, y: 52, u: 0.9 },
+  europe: { x: 59, y: 47, u: 0.72 },
+  asia:   { x: 83, y: 64, u: 0.5 },
 };
 
 const PLACES = [
-  { id: "canada",      dy: -3 },
+  { id: "canada" },
   { id: "usa" },
-  { id: "mexico",      dy: 3 },
-  { id: "bermuda",     x: 43, y: 29, s: 14 },
-  { id: "turks",       x: 46, y: 58, s: 17 },
-  { id: "cuba",        x: 41, y: 80, s: 22 },
-  { id: "ireland",     x: 55.5, y: 21, s: 17 },
-  { id: "england",     x: 63.5, y: 19, s: 20 },
-  { id: "france",      x: 64, y: 46, s: 25 },
-  { id: "switzerland", x: 73.5, y: 40, s: 12 },
-  { id: "andorra",     x: 68, y: 63, s: 5 },
-  { id: "portugal",    dx: -1.5 },
+  { id: "mexico" },
+  { id: "cuba",        k: 1.4 },
+  { id: "turks",       k: 13 },
+  { id: "bermuda",     k: 30 },
+  { id: "ireland" },
+  { id: "england" },
+  { id: "france" },
+  { id: "switzerland" },
+  { id: "portugal" },
   { id: "spain" },
-  { id: "japan",       x: 89, y: 29, s: 32 },
-  { id: "china",       x: 84.5, y: 71, s: 37 },
+  { id: "andorra",     k: 3 },
+  { id: "china" },
+  { id: "japan",       k: 1.5 },
 ];
+
+/* Land borders. Along each one both countries are trimmed, leaving an even gap. */
+const NEIGHBOURS = [
+  ["canada", "usa"], ["usa", "mexico"],
+  ["spain", "portugal"], ["spain", "france"], ["spain", "andorra"],
+  ["france", "andorra"], ["france", "switzerland"],
+];
+const neighboursOf = id => NEIGHBOURS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []));
+const kOf = Object.fromEntries(PLACES.map(p => [p.id, p.k ?? 1]));
 
 const box = c => {
   const [x, y, w, h] = c.viewBox.split(" ").map(Number);
@@ -53,18 +62,17 @@ const groupCentre = Object.fromEntries(Object.keys(GROUPS).map(g => {
   return [g, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }];
 }));
 
-/* CSS position and size for one place. Inside a group, the box is sized so the svg's
- * scale is exactly u, and centred where the shape sits in the group's map. */
+/* CSS position and size for one place: the box is sized so the svg's scale is
+ * u (times k), and centred where the shape sits in its group's map. */
 function placement(p) {
   const c = byId[p.id];
-  if (!c.group) return { "--x": `${p.x}%`, "--y": `${p.y}%`, "--s": p.s };
   const g = GROUPS[c.group], o = groupCentre[c.group], b = box(c);
-  const dx = (b.x + b.w / 2 - o.x) * g.u + (p.dx ?? 0);
-  const dy = (b.y + b.h / 2 - o.y) * g.u + (p.dy ?? 0);
+  const dx = (b.x + b.w / 2 - o.x) * g.u;
+  const dy = (b.y + b.h / 2 - o.y) * g.u;
   return {
     "--x": `calc(${g.x}% + ${dx.toFixed(2)} * var(--unit))`,
     "--y": `calc(${g.y}% + ${dy.toFixed(2)} * var(--unit))`,
-    "--s": +(Math.max(b.w, b.h) * g.u).toFixed(2),
+    "--s": +(Math.max(b.w, b.h) * g.u * (p.k ?? 1)).toFixed(3),
   };
 }
 
@@ -94,6 +102,35 @@ function Shape({ country, className, pathRef, svgRef, onClick, children }) {
     <svg ref={svgRef} viewBox={country.viewBox} className={className} aria-hidden={children ? undefined : "true"}>
       <path ref={pathRef} d={country.d} onClick={onClick} />
       {children}
+    </svg>
+  );
+}
+
+/*
+ * A country on the map, trimmed along its land borders: each neighbour is drawn on
+ * top in white (fill plus a wide stroke), clipped to this country's own outline, so
+ * only the strip along the shared border is cut away. Coasts stay untouched.
+ * An enlarged neighbour (k) is drawn at its enlarged size, so the gap follows it.
+ */
+function MapShape({ country, pathRef }) {
+  const near = neighboursOf(country.id);
+  const clip = `clip-${country.id}`;
+  return (
+    <svg viewBox={country.viewBox} className="travel-svg" aria-hidden="true">
+      <path ref={pathRef} d={country.d} />
+      {near.length > 0 && (
+        <>
+          <defs><clipPath id={clip}><path d={country.d} /></clipPath></defs>
+          <g clipPath={`url(#${clip})`} className="travel-gap">
+            {near.map(id => {
+              const n = byId[id], b = box(n), k = kOf[id];
+              const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+              const t = k === 1 ? undefined : `translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`;
+              return <path key={id} d={n.d} transform={t} />;
+            })}
+          </g>
+        </>
+      )}
     </svg>
   );
 }
@@ -257,7 +294,7 @@ export default function Travel() {
           onClick={() => open(p.id)}
           aria-label={byId[p.id].name}
         >
-          <Shape country={byId[p.id]} className="travel-svg" pathRef={el => (paths.current[p.id] = el)} />
+          <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} />
         </button>
       ))}
 

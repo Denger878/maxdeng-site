@@ -183,20 +183,29 @@ body {
   width: 100%;
   height: 100%;
   overflow: visible;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Hover only darkens (no growing), so a country never spills onto its neighbour. */
 .travel-svg path {
   fill: #4a4844;
-  pointer-events: visiblePainted;
-  transition: fill 0.3s ease;
+  pointer-events: visibleFill;
+  transition: fill 0.25s ease;
 }
-.travel-cell:hover .travel-svg,
-.travel-cell:focus-visible .travel-svg { transform: scale(1.07); }
+/* White strip along each land border (see MapShape); half the gap on each side. */
+.travel-svg .travel-gap path,
+.travel-cell:hover .travel-svg .travel-gap path {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 14px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition: none;
+}
 .travel-cell:hover .travel-svg path,
 .travel-cell:focus-visible .travel-svg path { fill: #1f1e1c; }
 .travel-cell:focus-visible { outline: none; }
-/* Hidden while enlarged, and pinned at resting size so it can be measured for the return trip. */
-.travel-cell.is-focused .travel-svg { visibility: hidden; transform: none; transition: none; }
+/* Hidden while enlarged; still measured for the return trip. */
+.travel-cell.is-focused .travel-svg { visibility: hidden; }
 
 /* Clicked: white-out the page, centre the shape, name on top. */
 .focus {
