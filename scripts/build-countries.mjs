@@ -7,7 +7,9 @@
  *      curl -L -o map_units.geojson https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_map_units.geojson
  *   2. Add it to COUNTRIES below (`ne` is the NAME field in that file).
  *   3. node scripts/build-countries.mjs path/to/map_units.geojson
- *   4. Place it in the GRID in src/pages/Travel.jsx.
+ *   4. Place it in PLACES in src/pages/Travel.jsx.
+ *
+ * To add cities, list them in CITIES as [name, longitude, latitude] and rebuild.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { geoMercator, geoConicConformal, geoPath, geoArea } from "d3-geo";
@@ -31,6 +33,19 @@ const COUNTRIES = [
   { id: "china",        name: "China",            ne: "China" },
   { id: "japan",        name: "Japan",            ne: "Japan",    keep: [128, 30, 146, 46] },
 ];
+
+// Markers shown when a country is clicked. Projected with the same map as the outline.
+const CITIES = {
+  spain: [
+    ["Madrid",    -3.7038, 40.4168],
+    ["Barcelona",  2.1734, 41.3851],
+    ["Sevilla",   -5.9845, 37.3891],
+    ["Zaragoza",  -0.8891, 41.6488],
+    ["Toledo",    -4.0273, 39.8628],
+    ["Salamanca", -5.6635, 40.9701],
+    ["Girona",     2.8214, 41.9794],
+  ],
+};
 
 const BOX = 100;          // every outline is fitted into a 100×100 viewBox
 const MIN_PART = 0.004;   // drop islands smaller than 0.4% of the country's largest part
@@ -82,6 +97,10 @@ const result = COUNTRIES.map(c => {
     // tight box around the shape inside the 100×100 frame, used as its viewBox
     viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(1)).join(" "),
     d: simplifyPath(raw),
+    cities: (CITIES[c.id] ?? []).map(([name, lon, lat]) => {
+      const [x, y] = projection([lon, lat]);
+      return { name, x: +x.toFixed(2), y: +y.toFixed(2) };
+    }),
   };
 });
 

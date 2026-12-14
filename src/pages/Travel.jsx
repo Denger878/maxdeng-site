@@ -49,11 +49,67 @@ function restRect(id) {
   return document.querySelector(`[data-country="${id}"] path`).getBoundingClientRect();
 }
 
-function Shape({ country, className, pathRef, onClick }) {
+function Shape({ country, className, pathRef, svgRef, onClick, children }) {
   return (
-    <svg viewBox={country.viewBox} className={className} aria-hidden="true">
+    <svg ref={svgRef} viewBox={country.viewBox} className={className} aria-hidden={children ? undefined : "true"}>
       <path ref={pathRef} d={country.d} onClick={onClick} />
+      {children}
     </svg>
+  );
+}
+
+/* Viewbox units → screen pixels for an svg drawn with the default "meet" fit. */
+function pxPerUnit(svg) {
+  const { width, height } = svg.viewBox.baseVal;
+  return Math.min(svg.clientWidth / width, svg.clientHeight / height);
+}
+
+/*
+ * A soft yellow dot per city. Each sits in a group scaled by --k (set from JS)
+ * so the dots stay the same size on screen whatever the country's size.
+ * The invisible ring around each dot is the click target, so a near miss still counts.
+ */
+function Markers({ cities, onPick }) {
+  return (
+    <g className="markers">
+      <defs>
+        <radialGradient id="city-glow">
+          <stop offset="0" stopColor="#f6c945" stopOpacity="1" />
+          <stop offset="0.35" stopColor="#f2c13a" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#efb92e" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {cities.map((c, i) => (
+        <g key={c.name} transform={`translate(${c.x} ${c.y})`}>
+          <g className="marker-fit">
+            <g
+              className="marker"
+              role="button"
+              tabIndex={0}
+              aria-label={c.name}
+              style={{ animationDelay: `${DURATION + i * 40}ms` }}
+              onClick={e => { e.stopPropagation(); onPick(c.name); }}
+              onKeyDown={e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(c.name))}
+            >
+              <circle className="marker-hit" r="22" />
+              <circle className="marker-dot" r="11" fill="url(#city-glow)" />
+            </g>
+          </g>
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/* Full-page white card with the city's name. Photos go here later. */
+function City({ name, onClose }) {
+  return (
+    <div className="city" role="dialog" aria-label={name} onClick={e => e.stopPropagation()}>
+      <button className="city-close" onClick={onClose} aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+      </button>
+      <h2 className="city-name">{name}</h2>
+    </div>
   );
 }
 
@@ -62,7 +118,20 @@ function Focus({ country, fromRect, onClosed }) {
   const pathRef = useRef(null);
   const backdropRef = useRef(null);
   const nameRef = useRef(null);
+  const svgRef = useRef(null);
   const closing = useRef(false);
+  const [city, setCity] = useState(null);
+  const hasCities = country.cities.length > 0;
+
+  // Keep the city dots a fixed size on screen.
+  useLayoutEffect(() => {
+    if (!hasCities) return;
+    const svg = svgRef.current;
+    const fit = () => svg.style.setProperty("--k", 1 / pxPerUnit(svg));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [hasCities]);
 
   // Grow from the shape's spot in the grid to the centre.
   useLayoutEffect(() => {
@@ -98,10 +167,14 @@ function Focus({ country, fromRect, onClosed }) {
   }, [country.id, onClosed]);
 
   useEffect(() => {
-    const onKey = e => e.key === "Escape" && close();
+    const onKey = e => {
+      if (e.key !== "Escape") return;
+      if (city) setCity(null);
+      else close();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close]);
+  }, [close, city]);
 
   return createPortal(
     <div className="focus" role="dialog" aria-label={country.name} onClick={close}>
@@ -109,9 +182,12 @@ function Focus({ country, fromRect, onClosed }) {
       <div className="focus-stage">
         <p className="focus-name" ref={nameRef}>{country.name}</p>
         <div className="focus-shape" ref={shapeRef} style={{ "--f": FOCUS_SCALE[country.id] ?? FOCUS_DEFAULT }}>
-          <Shape country={country} className="focus-svg" pathRef={pathRef} onClick={e => e.stopPropagation()} />
+          <Shape country={country} className="focus-svg" pathRef={pathRef} svgRef={svgRef} onClick={e => e.stopPropagation()}>
+            {hasCities && <Markers cities={country.cities} onPick={setCity} />}
+          </Shape>
         </div>
       </div>
+      {city && <City name={city} onClose={() => setCity(null)} />}
     </div>,
     document.body
   );

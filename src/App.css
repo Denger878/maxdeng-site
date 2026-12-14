@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@500&display=swap');
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -231,6 +231,67 @@ body {
 }
 .focus-svg { pointer-events: none; }
 .focus-svg path { fill: #2b2a27; pointer-events: visiblePainted; cursor: default; }
+/* City dots: soft yellow glow, brightest in the middle. */
+.markers .marker-fit {
+  transform: scale(var(--k, 0.1));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.marker {
+  cursor: pointer;
+  outline: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: marker-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.marker-hit { fill: transparent; pointer-events: all; }
+.marker-dot { pointer-events: none; }
+.marker:hover, .marker:focus-visible { transform: scale(1.35); }
+@keyframes marker-in { from { opacity: 0; transform: scale(0.4); } }
+
+/* City card: all white, huge name in the middle, × top-left. */
+.city {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  cursor: default;
+  animation: city-in 0.35s ease-out;
+}
+@keyframes city-in { from { opacity: 0; } }
+.city-name {
+  font-family: 'Cormorant Garamond', 'Crimson Text', Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(3.5rem, 11vw, 9.5rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  line-height: 1;
+  padding: 0 4vw;
+  text-align: center;
+  animation: city-name-in 0.6s 0.05s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes city-name-in { from { opacity: 0; transform: translateY(10px); letter-spacing: 0.14em; } }
+.city-close {
+  position: absolute;
+  top: 26px;
+  left: 26px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: #a3a097;
+  transition: color 0.2s;
+}
+.city-close:hover, .city-close:focus-visible { color: var(--ink); outline: none; }
+.city-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+
 .focus-name {
   font-size: 2.1rem;
   font-weight: 600;
