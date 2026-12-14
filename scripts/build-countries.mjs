@@ -47,6 +47,11 @@ const CITIES = {
     ["Segovia",   -4.1184, 40.9429],
     ["Ávila",     -4.7003, 40.6566],
   ],
+  portugal: [
+    ["Lisbon",    -9.1393, 38.7223],
+    ["Cascais",   -9.4215, 38.6979],
+    ["Lagos",     -8.6731, 37.1028],
+  ],
 };
 
 const BOX = 100;          // every outline is fitted into a 100×100 viewBox

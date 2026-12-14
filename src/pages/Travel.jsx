@@ -64,63 +64,24 @@ function pxPerUnit(svg) {
   return Math.min(svg.clientWidth / width, svg.clientHeight / height);
 }
 
-/*
- * Marker styles on trial: each city shows one so they can be compared side by side.
- * Once one is picked, everything uses it and this map goes away.
- */
-const TRIAL = {
-  Madrid: "classic",  Barcelona: "classic",
-  Zaragoza: "pearl",  Girona: "pearl",
-  Toledo: "slim",     Salamanca: "slim",
-  Segovia: "line",
-  "Ávila": "gem",
-  Sevilla: "target",
-};
-
 /* Teardrop pin with its tip at (0, 0): round head of radius r centred h above the tip. */
 function pinPath(r, h) {
   const k = 0.55 * r;
   return `M0,0 C${-0.35 * r},${-0.4 * h} ${-r},${-h + k} ${-r},${-h} ` +
     `A${r},${r} 0 1 1 ${r},${-h} C${r},${-h + k} ${0.35 * r},${-0.4 * h} 0,0 Z`;
 }
-const PIN = pinPath(7, 14);
-const PIN_SLIM = pinPath(5.2, 15);
-
-/* Drawn in screen pixels around (0, 0), the city's exact spot. */
-function MarkerArt({ style }) {
-  const shadow = <ellipse className="m-shadow" rx="3.2" ry="1.1" />;
-  switch (style) {
-    case "classic": // gold pin with a dark eye, the standard map pin
-      return (<>{shadow}<path className="m-pin" d={PIN} /><circle className="m-eye" cy="-14" r="2.6" /></>);
-    case "pearl":   // gold pin with a white centre
-      return (<>{shadow}<path className="m-pin" d={PIN} /><circle className="m-pearl" cy="-14" r="2.8" /></>);
-    case "slim":    // taller, narrower pin with a fine dark eye
-      return (<>{shadow}<path className="m-pin" d={PIN_SLIM} /><circle className="m-eye" cy="-15" r="1.8" /></>);
-    case "line":    // pin drawn as a gold outline with a gold dot inside
-      return (<>{shadow}<path className="m-pin-line" d={PIN} /><circle className="m-gold" cy="-14" r="2.6" /></>);
-    case "gem":     // pin with a soft light-to-deep gold sheen and a white centre
-      return (<>{shadow}<path className="m-pin m-pin--gem" d={PIN} /><circle className="m-pearl" cy="-14" r="2.4" /></>);
-    case "target":  // gold dot inside a solid gold ring
-      return (<><circle className="m-ring-solid" r="9.5" /><circle className="m-gold" r="4" /></>);
-    default:
-      return null;
-  }
-}
+const PIN_R = 9;
+const PIN_H = 18;
+const PIN = pinPath(PIN_R, PIN_H);
 
 /*
- * One marker per city. Each sits in a group scaled from JS (about the city's
+ * A gold map pin per city, drawn in screen pixels with its tip on the city. Each sits in a group scaled from JS (about the city's
  * own point, so a pin's tip stays on it) so it * stays the same size on screen whatever the country's size. The invisible circle
  * around it is the click target, so a near miss still counts.
  */
 function Markers({ cities, onPick, groupRef }) {
   return (
     <g className="markers" ref={groupRef}>
-      <defs>
-        <linearGradient id="m-gem" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffd968" />
-          <stop offset="1" stopColor="#d9a015" />
-        </linearGradient>
-      </defs>
       {cities.map((c, i) => (
         <g key={c.name} transform={`translate(${c.x} ${c.y})`}>
           <g className="marker-fit">
@@ -133,9 +94,10 @@ function Markers({ cities, onPick, groupRef }) {
               onClick={e => { e.stopPropagation(); onPick(c.name); }}
               onKeyDown={e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(c.name))}
             >
-              {/* centred on a pin's head, or on the dot for the target */}
-              <circle className="marker-hit" cy={TRIAL[c.name] === "target" ? 0 : -12} r="22" />
-              <MarkerArt style={TRIAL[c.name] ?? "ripple"} />
+              <circle className="marker-hit" cy={-PIN_H} r="24" />
+              <ellipse className="m-shadow" rx="4" ry="1.4" />
+              <path className="m-pin" d={PIN} />
+              <circle className="m-eye" cy={-PIN_H} r="3.8" />
             </g>
           </g>
         </g>
