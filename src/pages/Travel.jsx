@@ -66,43 +66,61 @@ function pxPerUnit(svg) {
 
 /*
  * Marker styles on trial: each city shows one so they can be compared side by side.
- * Every style has a dark edge or solid gold, so it reads on the dark shape and on white.
  * Once one is picked, everything uses it and this map goes away.
  */
 const TRIAL = {
-  Madrid: "ripple",   Barcelona: "ripple",
-  Zaragoza: "rim",    Girona: "rim",
-  Sevilla: "target",  Segovia: "target",
-  Salamanca: "diamond", Toledo: "diamond",
-  "Ávila": "halo",
+  Madrid: "classic",  Barcelona: "classic",
+  Zaragoza: "pearl",  Girona: "pearl",
+  Toledo: "slim",     Salamanca: "slim",
+  Segovia: "line",
+  "Ávila": "gem",
+  Sevilla: "target",
 };
 
-/* Drawn in screen pixels around (0, 0); the group around it undoes the svg's scale. */
+/* Teardrop pin with its tip at (0, 0): round head of radius r centred h above the tip. */
+function pinPath(r, h) {
+  const k = 0.55 * r;
+  return `M0,0 C${-0.35 * r},${-0.4 * h} ${-r},${-h + k} ${-r},${-h} ` +
+    `A${r},${r} 0 1 1 ${r},${-h} C${r},${-h + k} ${0.35 * r},${-0.4 * h} 0,0 Z`;
+}
+const PIN = pinPath(7, 14);
+const PIN_SLIM = pinPath(5.2, 15);
+
+/* Drawn in screen pixels around (0, 0), the city's exact spot. */
 function MarkerArt({ style }) {
+  const shadow = <ellipse className="m-shadow" rx="3.2" ry="1.1" />;
   switch (style) {
-    case "ripple":  // solid gold ring rippling out of a gold dot
-      return (<><circle className="m-ripple" r="6" /><circle className="m-gold" r="5" /></>);
-    case "rim":     // gold dot with a dark rim
-      return <circle className="m-gold m-dark-edge" r="6" />;
+    case "classic": // gold pin with a dark eye, the standard map pin
+      return (<>{shadow}<path className="m-pin" d={PIN} /><circle className="m-eye" cy="-14" r="2.6" /></>);
+    case "pearl":   // gold pin with a white centre
+      return (<>{shadow}<path className="m-pin" d={PIN} /><circle className="m-pearl" cy="-14" r="2.8" /></>);
+    case "slim":    // taller, narrower pin with a fine dark eye
+      return (<>{shadow}<path className="m-pin" d={PIN_SLIM} /><circle className="m-eye" cy="-15" r="1.8" /></>);
+    case "line":    // pin drawn as a gold outline with a gold dot inside
+      return (<>{shadow}<path className="m-pin-line" d={PIN} /><circle className="m-gold" cy="-14" r="2.6" /></>);
+    case "gem":     // pin with a soft light-to-deep gold sheen and a white centre
+      return (<>{shadow}<path className="m-pin m-pin--gem" d={PIN} /><circle className="m-pearl" cy="-14" r="2.4" /></>);
     case "target":  // gold dot inside a solid gold ring
       return (<><circle className="m-ring-solid" r="9.5" /><circle className="m-gold" r="4" /></>);
-    case "diamond": // small gold diamond with a dark rim
-      return <rect className="m-gold m-dark-edge" x="-5" y="-5" width="10" height="10" rx="1.2" transform="rotate(45)" />;
-    case "halo":    // gold dot on a soft dark disc
-      return (<><circle className="m-halo" r="11" /><circle className="m-gold" r="5" /></>);
     default:
       return null;
   }
 }
 
 /*
- * One marker per city. Each sits in a group scaled by --k (set from JS) so it
- * stays the same size on screen whatever the country's size. The invisible circle
+ * One marker per city. Each sits in a group scaled from JS (about the city's
+ * own point, so a pin's tip stays on it) so it * stays the same size on screen whatever the country's size. The invisible circle
  * around it is the click target, so a near miss still counts.
  */
 function Markers({ cities, onPick, groupRef }) {
   return (
     <g className="markers" ref={groupRef}>
+      <defs>
+        <linearGradient id="m-gem" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffd968" />
+          <stop offset="1" stopColor="#d9a015" />
+        </linearGradient>
+      </defs>
       {cities.map((c, i) => (
         <g key={c.name} transform={`translate(${c.x} ${c.y})`}>
           <g className="marker-fit">
@@ -115,7 +133,8 @@ function Markers({ cities, onPick, groupRef }) {
               onClick={e => { e.stopPropagation(); onPick(c.name); }}
               onKeyDown={e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(c.name))}
             >
-              <circle className="marker-hit" r="22" />
+              {/* centred on a pin's head, or on the dot for the target */}
+              <circle className="marker-hit" cy={TRIAL[c.name] === "target" ? 0 : -12} r="22" />
               <MarkerArt style={TRIAL[c.name] ?? "ripple"} />
             </g>
           </g>
@@ -149,7 +168,10 @@ function Focus({ country, fromRect, onClosed }) {
   useLayoutEffect(() => {
     if (!hasCities) return;
     const svg = svgRef.current;
-    const fit = () => svg.style.setProperty("--k", 1 / pxPerUnit(svg));
+    const fit = () => {
+      const s = `scale(${1 / pxPerUnit(svg)})`;
+      svg.querySelectorAll(".marker-fit").forEach(g => g.setAttribute("transform", s));
+    };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);

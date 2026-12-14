@@ -232,42 +232,25 @@ body {
 .focus-svg { pointer-events: none; }
 .focus-svg path { fill: #2b2a27; pointer-events: visiblePainted; cursor: default; }
 /* City markers (trial styles, see TRIAL in Travel.jsx). */
-.markers .marker-fit {
-  transform: scale(var(--k, 0.1));
-  transform-box: fill-box;
-  transform-origin: center;
-}
 .marker {
   cursor: pointer;
   outline: none;
-  transform-box: fill-box;
-  transform-origin: center;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
   animation: marker-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .marker > * { pointer-events: none; }
 .marker > .marker-hit { fill: transparent; pointer-events: all; }
-.marker:hover, .marker:focus-visible { transform: scale(1.3); }
-@keyframes marker-in { from { opacity: 0; transform: scale(0.4); } }
+.marker:hover, .marker:focus-visible { transform: translateY(-3px); }
+@keyframes marker-in { from { opacity: 0; transform: translateY(-8px); } }
 
 .m-gold { fill: #f0bc2a; }
-.m-dark-edge { stroke: #1f1e1c; stroke-width: 2; }
 .m-ring-solid { fill: none; stroke: #f0bc2a; stroke-width: 2.5; }
-.m-halo { fill: #1f1e1c; opacity: 0.35; }
-.m-ripple {
-  fill: none;
-  stroke: #f0bc2a;
-  stroke-width: 2.5;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: m-ripple 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-@keyframes m-ripple {
-  0%   { transform: scale(0.8); opacity: 1; }
-  60%  { opacity: 0.9; }
-  100% { transform: scale(2.4); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) { .m-ripple { animation: none; transform: scale(1.7); } }
+.markers path.m-pin { fill: #f0bc2a; stroke: #b8901f; stroke-width: 0.8; }
+.markers path.m-pin--gem { fill: url(#m-gem); }
+.markers path.m-pin-line { fill: #2b2a27; stroke: #f0bc2a; stroke-width: 1.8; stroke-linejoin: round; }
+.m-eye { fill: #2b2a27; }
+.m-pearl { fill: #fff; }
+.m-shadow { fill: #000; opacity: 0.22; }
 
 /* City card: all white, big name in the middle; click anywhere to close. */
 .city {
