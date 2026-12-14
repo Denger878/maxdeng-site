@@ -82,6 +82,16 @@ export const countries = [
         "name": "Girona",
         "x": 94.89,
         "y": 29.57
+      },
+      {
+        "name": "Segovia",
+        "x": 40.53,
+        "y": 40.4
+      },
+      {
+        "name": "Ávila",
+        "x": 35.97,
+        "y": 43.36
       }
     ]
   },

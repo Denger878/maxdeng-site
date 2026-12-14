@@ -65,40 +65,13 @@ function pxPerUnit(svg) {
 }
 
 /*
- * Marker styles on trial: each city shows one so they can be compared side by side.
- * Once one is picked, everything uses it and this map goes away.
- */
-const TRIAL = {
-  Madrid: "pin",      Girona: "pin",
-  Toledo: "ring",     Zaragoza: "ring",
-  Salamanca: "dot",   Barcelona: "dot",
-  Sevilla: "pulse",
-};
-
-/* Drawn in screen pixels around (0, 0); the group around it undoes the svg's scale. */
-function MarkerArt({ style }) {
-  switch (style) {
-    case "pin":   // gold dot with a white rim, like a map pin seen from above
-      return <circle className="m-pin" r="5.5" />;
-    case "ring":  // thin gold ring with a small centre
-      return (<><circle className="m-ring" r="7" /><circle className="m-core" r="2" /></>);
-    case "dot":   // just a small cream dot
-      return <circle className="m-dot" r="3.5" />;
-    case "pulse": // small gold dot with a slow ring breathing out of it
-      return (<><circle className="m-wave" r="5" /><circle className="m-core m-core--big" r="3.5" /></>);
-    default:
-      return null;
-  }
-}
-
-/*
- * One marker per city. Each sits in a group scaled by --k (set from JS) so it
+ * One gold dot per city with a slow ring breathing out of it. Each sits in a group scaled by --k (set from JS) so it
  * stays the same size on screen whatever the country's size. The invisible circle
  * around it is the click target, so a near miss still counts.
  */
-function Markers({ cities, onPick }) {
+function Markers({ cities, onPick, groupRef }) {
   return (
-    <g className="markers">
+    <g className="markers" ref={groupRef}>
       {cities.map((c, i) => (
         <g key={c.name} transform={`translate(${c.x} ${c.y})`}>
           <g className="marker-fit">
@@ -112,7 +85,8 @@ function Markers({ cities, onPick }) {
               onKeyDown={e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(c.name))}
             >
               <circle className="marker-hit" r="22" />
-              <MarkerArt style={TRIAL[c.name] ?? "pin"} />
+              <circle className="m-wave" r="6" />
+              <circle className="m-core" r="5" />
             </g>
           </g>
         </g>
@@ -136,6 +110,7 @@ function Focus({ country, fromRect, onClosed }) {
   const backdropRef = useRef(null);
   const nameRef = useRef(null);
   const svgRef = useRef(null);
+  const markersRef = useRef(null);
   const closing = useRef(false);
   const [city, setCity] = useState(null);
   const hasCities = country.cities.length > 0;
@@ -176,6 +151,7 @@ function Focus({ country, fromRect, onClosed }) {
     const to = pathRef.current.getBoundingClientRect();
     const opts = { duration: 360, easing: EASE, fill: "forwards" };
     nameRef.current.style.visibility = "hidden";
+    if (markersRef.current) markersRef.current.style.visibility = "hidden";
     backdropRef.current.animate([{ opacity: 1 }, { opacity: 0 }], opts);
     pathRef.current.animate([{ fill: REST_FILL }], opts);
     shapeRef.current
@@ -200,7 +176,7 @@ function Focus({ country, fromRect, onClosed }) {
         <p className="focus-name" ref={nameRef}>{country.name}</p>
         <div className="focus-shape" ref={shapeRef} style={{ "--f": FOCUS_SCALE[country.id] ?? FOCUS_DEFAULT }}>
           <Shape country={country} className="focus-svg" pathRef={pathRef} svgRef={svgRef} onClick={e => e.stopPropagation()}>
-            {hasCities && <Markers cities={country.cities} onPick={setCity} />}
+            {hasCities && <Markers cities={country.cities} onPick={setCity} groupRef={markersRef} />}
           </Shape>
         </div>
       </div>
