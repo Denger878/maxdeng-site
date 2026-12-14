@@ -18,7 +18,7 @@ const byId = Object.fromEntries(countries.map(c => [c.id, c]));
  */
 const GROUPS = {
   na:     { x: 21, y: 52, u: 0.8 },
-  europe: { x: 56, y: 31, u: 0.5 },
+  europe: { x: 54.1, y: 31, u: 0.5 },
   asia:   { x: 84, y: 40, u: 0.55 },
 };
 
@@ -46,6 +46,10 @@ const NEIGHBOURS = [
   ["spain", "portugal"], ["spain", "france"], ["spain", "andorra"],
   ["france", "andorra"], ["france", "switzerland"],
 ];
+/* Width of the border gap in px: wide in North America, narrower in smaller-drawn Europe. */
+const GAP = { na: 14, europe: 8 };
+const gapOf = id => GAP[byId[id].group] ?? 14;
+
 const neighboursOf = id => NEIGHBOURS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []));
 const kOf = Object.fromEntries(PLACES.map(p => [p.id, p.k ?? 1]));
 
@@ -100,38 +104,48 @@ function restRect(id) {
 function Shape({ country, className, pathRef, svgRef, onClick, children }) {
   return (
     <svg ref={svgRef} viewBox={country.viewBox} className={className} aria-hidden={children ? undefined : "true"}>
-      <path ref={pathRef} d={country.d} onClick={onClick} />
+      <path ref={pathRef} d={country.dFocus ?? country.d} onClick={onClick} />
       {children}
     </svg>
   );
 }
 
 /*
- * A country on the map, trimmed along its land borders: each neighbour is drawn on
- * top in white (fill plus a wide stroke), clipped to this country's own outline, so
- * only the strip along the shared border is cut away. Coasts stay untouched.
- * An enlarged neighbour (k) is drawn at its enlarged size, so the gap follows it.
+ * Trims a country along its land borders: each neighbour is drawn on top in white
+ * (fill plus a wide stroke), clipped to this country's own outline, so only the strip
+ * along the shared border is cut away. Coasts stay untouched. An enlarged neighbour
+ * (k) is drawn at its enlarged size, so the gap follows it. An enlarged country sits
+ * on top of its neighbours and is not trimmed itself.
  */
-function MapShape({ country, pathRef }) {
-  // An enlarged country sits on top of its neighbours and is not trimmed itself.
+function Trim({ country, clipId, clipD, groupRef, hidden }) {
   const near = kOf[country.id] === 1 ? neighboursOf(country.id) : [];
-  const clip = `clip-${country.id}`;
+  if (!near.length) return null;
+  return (
+    <>
+      <defs><clipPath id={clipId}><path d={clipD} /></clipPath></defs>
+      <g
+        ref={groupRef}
+        clipPath={`url(#${clipId})`}
+        className="travel-gap"
+        style={{ "--gap": `${gapOf(country.id)}px`, visibility: hidden ? "hidden" : undefined }}
+      >
+        {near.map(id => {
+          const n = byId[id], b = box(n), k = kOf[id];
+          const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+          const t = k === 1 ? undefined : `translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`;
+          return <path key={id} d={n.d} transform={t} />;
+        })}
+      </g>
+    </>
+  );
+}
+
+/* A country on the map, trimmed along its land borders. */
+function MapShape({ country, pathRef }) {
   return (
     <svg viewBox={country.viewBox} className="travel-svg" aria-hidden="true">
       <path ref={pathRef} d={country.d} />
-      {near.length > 0 && (
-        <>
-          <defs><clipPath id={clip}><path d={country.d} /></clipPath></defs>
-          <g clipPath={`url(#${clip})`} className="travel-gap">
-            {near.map(id => {
-              const n = byId[id], b = box(n), k = kOf[id];
-              const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-              const t = k === 1 ? undefined : `translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`;
-              return <path key={id} d={n.d} transform={t} />;
-            })}
-          </g>
-        </>
-      )}
+      <Trim country={country} clipId={`clip-${country.id}`} clipD={country.d} />
     </svg>
   );
 }
@@ -199,6 +213,7 @@ function Focus({ country, fromRect, onClosed }) {
   const nameRef = useRef(null);
   const svgRef = useRef(null);
   const markersRef = useRef(null);
+  const trimRef = useRef(null);
   const closing = useRef(false);
   const [city, setCity] = useState(null);
   const hasCities = country.cities.length > 0;
@@ -243,10 +258,17 @@ function Focus({ country, fromRect, onClosed }) {
     const opts = { duration: 360, easing: EASE, fill: "forwards" };
     nameRef.current.style.visibility = "hidden";
     if (markersRef.current) markersRef.current.style.visibility = "hidden";
+    // Shrink with the border gaps already cut, so it lands exactly on the map's version.
+    // The svg's stroke widths don't see the shrink, so pre-scale them to end at the gap.
+    const rest = restRect(country.id);
+    if (trimRef.current) {
+      trimRef.current.style.setProperty("--gap", `${gapOf(country.id) * to.width / rest.width}px`);
+      trimRef.current.style.visibility = "visible";
+    }
     backdropRef.current.animate([{ opacity: 1 }, { opacity: 0 }], opts);
     pathRef.current.animate([{ fill: REST_FILL }], opts);
     shapeRef.current
-      .animate([{ transform: "none" }, { transform: flip(restRect(country.id), to) }], opts)
+      .animate([{ transform: "none" }, { transform: flip(rest, to) }], opts)
       .finished.then(onClosed);
   }, [country.id, onClosed]);
 
@@ -267,6 +289,7 @@ function Focus({ country, fromRect, onClosed }) {
         <p className="focus-name" ref={nameRef}>{country.name}</p>
         <div className="focus-shape" ref={shapeRef} style={{ "--f": FOCUS_SCALE[country.id] ?? FOCUS_DEFAULT }}>
           <Shape country={country} className="focus-svg" pathRef={pathRef} svgRef={svgRef} onClick={e => e.stopPropagation()}>
+            <Trim country={country} clipId={`focus-clip-${country.id}`} clipD={country.dFocus ?? country.d} groupRef={trimRef} hidden />
             {hasCities && <Markers cities={country.cities} onPick={setCity} groupRef={markersRef} />}
           </Shape>
         </div>
@@ -277,20 +300,20 @@ function Focus({ country, fromRect, onClosed }) {
   );
 }
 
-/* Most a shape's edge may move on hover: well under half the border gap (14px in App.css). */
-const HOVER_PX = 5;
+/* Most a shape's edge may move on hover: 5px, or less next to a narrow border gap. */
+const hoverPx = id => (neighboursOf(id).length ? Math.min(5, 0.4 * gapOf(id)) : 5);
 
 export default function Travel() {
   const [focus, setFocus] = useState(null); // { id, rect }
   const paths = useRef({});
 
   // Hover growth per country: big shapes grow by a smaller factor, so every edge
-  // moves at most HOVER_PX and a gap to the neighbour always remains.
+  // moves at most hoverPx and a gap to the neighbour always remains.
   useLayoutEffect(() => {
     const fit = () => {
-      for (const path of Object.values(paths.current)) {
+      for (const [id, path] of Object.entries(paths.current)) {
         const r = path.getBoundingClientRect();
-        const grow = Math.min(1.07, 1 + HOVER_PX / (Math.max(r.width, r.height) / 2 || 1));
+        const grow = Math.min(1.07, 1 + hoverPx(id) / (Math.max(r.width, r.height) / 2 || 1));
         path.closest(".travel-cell").style.setProperty("--hover", grow.toFixed(4));
       }
     };

@@ -6,10 +6,15 @@
  *   1. Download Natural Earth's 10m map units (England, Scotland etc. are separate there):
  *      curl -L -o map_units.geojson https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_map_units.geojson
  *   2. Add it to COUNTRIES below (`ne` is the NAME field in that file).
- *   3. node scripts/build-countries.mjs path/to/map_units.geojson
+ *   3. node scripts/build-countries.mjs path/to/map_units.geojson path/to/geoboundaries-dir
  *   4. Place it in PLACES in src/pages/Travel.jsx.
  *
  * To add cities, list them in CITIES as [name, longitude, latitude] and rebuild.
+ *
+ * Small places get a second, finer outline (dFocus) used only in the clicked view; see
+ * DETAIL below. Natural Earth is too coarse for the tiniest ones, so those come from
+ * geoBoundaries (CC BY 4.0, https://www.geoboundaries.org), one file per country:
+ *   curl -L -o AND.geojson https://github.com/wmgeolab/geoBoundaries/raw/main/releaseData/gbOpen/AND/ADM0/geoBoundaries-AND-ADM0.geojson
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { geoMercator, geoConicConformal, geoPath, geoArea } from "d3-geo";
@@ -63,12 +68,20 @@ const GROUPS = {
   asia: () => geoMercator(),
 };
 
+// Finer outline for the clicked view. true: Natural Earth at full detail;
+// a code: that country's geoBoundaries file (the second argument's folder).
+const DETAIL = { cuba: true, switzerland: "CHE", andorra: "AND", bermuda: "BMU", turks: "TCA" };
+// Bermuda's source outline is stepped like pixels; round those steps off.
+const SMOOTH = { bermuda: 2 };
+const FOCUS_STEP = 0.0025; // about 2px when the clicked view is ~800px across
+
 const BOX = 100;          // every outline is fitted into a 100×100 viewBox
 const MIN_PART = 0.004;   // drop islands smaller than 0.4% of the country's largest part
 const MIN_STEP = 0.006;   // drop points closer than this (fraction of the shape's size) to the last kept one
 
 const src = process.argv[2];
-if (!src) throw new Error("usage: node scripts/build-countries.mjs map_units.geojson");
+const gbDir = process.argv[3];
+if (!src || !gbDir) throw new Error("usage: node scripts/build-countries.mjs map_units.geojson geoboundaries-dir");
 const features = JSON.parse(readFileSync(src, "utf8")).features;
 
 const inside = ([lon, lat], k) => lon >= k[0] && lat >= k[1] && lon <= k[2] && lat <= k[3];
@@ -86,11 +99,32 @@ function keepParts(c, geom) {
   return { type: "MultiPolygon", coordinates: polys.filter((_, i) => areas[i] >= max * MIN_PART) };
 }
 
+/* Chaikin corner cutting on every ring of a path: rounds off stair steps. */
+function smoothPath(d, times) {
+  return d.replace(/M([^Z]*)Z/g, (_, body) => {
+    let pts = body.split("L").map(s => s.split(",").map(Number));
+    for (let t = 0; t < times; t++) {
+      pts = pts.flatMap((p, i) => {
+        const q = pts[(i + 1) % pts.length];
+        return [[0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]];
+      });
+    }
+    return "M" + pts.map(p => p.join(",")).join("L") + "Z";
+  });
+}
+
+/* d3 reads a ring wound the "wrong" way as the whole globe minus the shape; flip those. */
+function rewind(geom) {
+  const polys = polygonsOf(geom).map(p =>
+    geoArea({ type: "Polygon", coordinates: p }) > 2 * Math.PI ? p.map(r => [...r].reverse()) : p);
+  return { type: "MultiPolygon", coordinates: polys };
+}
+
 /* Thin out points, then round so the strings stay short (finer for small shapes in a group). */
-function simplifyPath(d, size) {
-  const step = MIN_STEP * size;
-  // enough decimals for about 1/1000 of the shape's size (tiny islands in a big group need more)
-  const dp = Math.max(1, Math.ceil(3 - Math.log10(size)));
+function simplifyPath(d, size, minStep = MIN_STEP) {
+  const step = minStep * size;
+  // enough decimals for about step-sized detail (tiny islands in a big group need more)
+  const dp = Math.max(1, Math.ceil(-Math.log10(step)) + 1);
   return d.replace(/M([^Z]*)Z/g, (_, body) => {
     const pts = body.split("L").map(s => s.split(",").map(Number));
     const out = [pts[0]];
@@ -108,6 +142,18 @@ const geoms = Object.fromEntries(COUNTRIES.map(c => {
   if (!f) throw new Error(`not found: ${c.ne}`);
   return [c.id, keepParts(c, f.geometry)];
 }));
+
+function focusPath(c, projection, size) {
+  let d = geoPath(projection)(detailGeom(c));
+  if (SMOOTH[c.id]) d = smoothPath(d, SMOOTH[c.id]);
+  return simplifyPath(d, size, FOCUS_STEP);
+}
+
+function detailGeom(c) {
+  if (DETAIL[c.id] === true) return geoms[c.id];
+  const gb = JSON.parse(readFileSync(`${gbDir}/${DETAIL[c.id]}.geojson`, "utf8"));
+  return keepParts(c, rewind(gb.features[0].geometry));
+}
 
 /* A lone country is fitted to the frame by itself; a group is fitted as a whole. */
 function projectionFor(c) {
@@ -128,6 +174,7 @@ const result = COUNTRIES.map(c => {
     // tight box around the shape, used as its viewBox (members of a group share units)
     viewBox: [x0, y0, x1 - x0, y1 - y0].map(n => +n.toFixed(4)).join(" "),
     d: simplifyPath(raw, Math.max(x1 - x0, y1 - y0)),
+    ...(DETAIL[c.id] && { dFocus: focusPath(c, projection, Math.max(x1 - x0, y1 - y0)) }),
     cities: (CITIES[c.id] ?? []).map(([name, lon, lat]) => {
       const [x, y] = projection([lon, lat]);
       return { name, x: +x.toFixed(2), y: +y.toFixed(2) };
@@ -135,7 +182,8 @@ const result = COUNTRIES.map(c => {
   };
 });
 
-const out = `// Generated by scripts/build-countries.mjs from Natural Earth (public domain). Don't edit by hand.
+const out = `// Generated by scripts/build-countries.mjs from Natural Earth (public domain); finer outlines
+// for Switzerland, Andorra, Bermuda and Turks and Caicos from geoBoundaries (CC BY 4.0). Don't edit by hand.
 export const countries = ${JSON.stringify(result, null, 2)};
 `;
 writeFileSync(new URL("../src/data/countries.js", import.meta.url), out);

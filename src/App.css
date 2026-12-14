@@ -197,12 +197,13 @@ body {
 .travel-cell:hover .travel-svg .travel-gap path {
   fill: #fff;
   stroke: #fff;
-  stroke-width: 14px;
+  stroke-width: var(--gap, 14px);
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
   transition: none;
 }
+.focus-svg .travel-gap path { fill: #fff; stroke: #fff; stroke-width: var(--gap); stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
 .travel-cell:hover .travel-svg,
 .travel-cell:focus-visible .travel-svg { transform: scale(var(--hover, 1.02)); }
 .travel-cell:hover .travel-svg path,
