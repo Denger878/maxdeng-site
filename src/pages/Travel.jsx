@@ -363,7 +363,8 @@ function FlagRow({ onOpen, onHover }) {
           aria-label={byId[id].name}
           title={byId[id].name}
         >
-          <img className="flag-img" src={flagUrl(code)} alt="" width="24" height="18" />
+          {/* TRIAL: a different style per batch of three, to compare */}
+          <img className={`flag-img style-${Math.floor(i / 3) + 1}`} src={flagUrl(i < 3 || (i >= 6 && i < 9) ? `sq-${code}` : code)} alt="" />
         </button>
       ))}
     </div>
