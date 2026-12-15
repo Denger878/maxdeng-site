@@ -54,6 +54,10 @@ const FLAG_ROW = [
 ];
 const flagUrls = import.meta.glob("../assets/flags/*.png", { eager: true, import: "default" });
 const flagUrl = code => flagUrls[`../assets/flags/${code}.png`];
+/* Full-size flags (SVG) that fill a country's shape on hover. */
+const flagSvgs = import.meta.glob("../assets/flags-svg/*.svg", { eager: true, import: "default", query: "?url" });
+const flagCode = Object.fromEntries(FLAG_ROW);
+const flagSvg = id => flagSvgs[`../assets/flags-svg/${flagCode[id]}.svg`];
 
 /* Land borders. Along each one both countries are trimmed, leaving an even gap. */
 const NEIGHBOURS = [
@@ -124,7 +128,7 @@ function flip(from, to, origin) {
 
 /* The grid copy has no hover scale while focused (see .is-focused), so this is its resting box. */
 function restRect(id) {
-  return document.querySelector(`[data-country="${id}"] path`).getBoundingClientRect();
+  return document.querySelector(`[data-country="${id}"] .travel-svg > path`).getBoundingClientRect();
 }
 
 function Shape({ country, className, pathRef, svgRef, onClick, children }) {
@@ -172,11 +176,27 @@ function Trim({ country, clipId, clipD, groupRef, hidden }) {
 /* Scattered little islands: a click a few px off their coast still counts. */
 const HIT_PAD = { turks: true, bermuda: true };
 
-/* A country on the map, trimmed along its land borders. */
-function MapShape({ country, pathRef }) {
+/* A country on the map, trimmed along its land borders. On hover its flag fades in,
+ * cut to the country's outline (loaded once the page has settled: flagsReady). */
+function MapShape({ country, pathRef, flagsReady }) {
+  // A 4:3 flag box that covers the shape's box (cropping the flag, never leaving gaps).
+  const b = box(country);
+  const w = Math.max(b.w, (b.h * 4) / 3), h = (w * 3) / 4;
   return (
     <svg viewBox={country.viewBox} className="travel-svg" aria-hidden="true">
+      <defs><clipPath id={`flag-clip-${country.id}`}><path d={country.d} /></clipPath></defs>
       <path ref={pathRef} d={country.d} />
+      {flagsReady && (
+        <g className="travel-flag" clipPath={`url(#flag-clip-${country.id})`}>
+          {/* drawn at 640×480 and scaled down: Chrome rasterises an image at its own
+              size, and tiny places (Bermuda is 0.3 units wide) would come out as mush */}
+          <image
+            href={flagSvg(country.id)}
+            width="640" height="480"
+            transform={`translate(${b.x + (b.w - w) / 2} ${b.y + (b.h - h) / 2}) scale(${w / 640})`}
+          />
+        </g>
+      )}
       {HIT_PAD[country.id] && <path className="travel-hit" d={country.d} />}
       <Trim country={country} clipId={`clip-${country.id}`} clipD={country.d} />
     </svg>
@@ -373,6 +393,11 @@ function FlagRow({ onOpen, onHover }) {
 export default function Travel() {
   const [focus, setFocus] = useState(null); // { id, rect }
   const [hot, setHot] = useState(null); // country lit up by hovering its flag
+  const [flagsReady, setFlagsReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setFlagsReady(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
   const paths = useRef({});
 
   // Hover growth per country: big shapes grow by a smaller factor, so every edge
@@ -404,7 +429,7 @@ export default function Travel() {
           onClick={() => open(p.id)}
           aria-label={byId[p.id].name}
         >
-          <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} />
+          <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} flagsReady={flagsReady} />
         </button>
       ))}
 

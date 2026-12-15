@@ -203,6 +203,15 @@ body {
   pointer-events: visibleFill;
   transition: fill 0.25s ease;
 }
+/* The country's flag, revealed inside its outline on hover. */
+.travel-flag {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.travel-cell:hover .travel-flag,
+.travel-cell.is-hot .travel-flag,
+.travel-cell:focus-visible .travel-flag { opacity: 0.86; } /* a little of the dark shape shows through, so a flag's white parts stay visible on the white page */
 /* White strip along each land border (see MapShape); half the gap on each side. */
 .travel-svg .travel-gap path,
 .travel-cell:hover .travel-svg .travel-gap path,
