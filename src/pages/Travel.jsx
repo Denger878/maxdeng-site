@@ -17,8 +17,8 @@ const byId = Object.fromEntries(countries.map(c => [c.id, c]));
  * Order here is the paint order (later on top) and the order they fade in.
  */
 const GROUPS = {
-  na:     { x: 21, y: 52, u: 0.8 },
-  europe: { x: 52.6, y: 31, u: 0.45 },
+  na:     { x: 21.6, y: 50, u: 0.74 },
+  europe: { x: 52.3, y: 31, u: 0.45 },
   asia:   { x: 84, y: 40, u: 0.55 },
 };
 
@@ -39,6 +39,77 @@ const PLACES = [
   { id: "china" },
   { id: "japan" },
 ];
+
+/*
+ * The flag row along the bottom, west to east: North America, Central America and the
+ * Caribbean, Europe, Asia. Clicking one opens its country just like clicking the shape.
+ * Turks and Caicos and Bermuda get small drawn flags (below) instead of emoji.
+ */
+const FLAG_ROW = [
+  ["canada", "🇨🇦"], ["usa", "🇺🇸"], ["bermuda"],
+  ["mexico", "🇲🇽"], ["cuba", "🇨🇺"], ["turks"],
+  ["ireland", "🇮🇪"], ["england", "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"], ["portugal", "🇵🇹"], ["spain", "🇪🇸"],
+  ["andorra", "🇦🇩"], ["france", "🇫🇷"], ["switzerland", "🇨🇭"],
+  ["china", "🇨🇳"], ["japan", "🇯🇵"],
+];
+
+/* Union Jack for a flag's top-left quarter (30×15 box). */
+function UnionJack() {
+  return (
+    <g>
+      <rect width="30" height="15" fill="#012169" />
+      <path d="M0,0L30,15M30,0L0,15" stroke="#fff" strokeWidth="3" />
+      <path d="M0,0L30,15M30,0L0,15" stroke="#C8102E" strokeWidth="1.2" />
+      <path d="M15,0V15M0,7.5H30" stroke="#fff" strokeWidth="5" />
+      <path d="M15,0V15M0,7.5H30" stroke="#C8102E" strokeWidth="3" />
+    </g>
+  );
+}
+
+/* Ensign flags drawn like the emoji ones: a gentle wave and a soft sheen. */
+const WAVE = "M1,3.5Q8,0.5 16,2.5T31,2.5T46,2.5T59,2.5V27Q52,29.5 44,27.5T29,27.5T14,27.5T1,28Z";
+function Ensign({ name, field, children }) {
+  return (
+    <svg className="flag-svg" viewBox="0 0 60 30" aria-hidden="true">
+      <defs>
+        <clipPath id={`ensign-${name}`}><path d={WAVE} /></clipPath>
+        <linearGradient id={`sheen-${name}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.15" />
+          <stop offset="0.3" stopColor="#000" stopOpacity="0.1" />
+          <stop offset="0.6" stopColor="#fff" stopOpacity="0.18" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.12" />
+        </linearGradient>
+      </defs>
+      <g clipPath={`url(#ensign-${name})`}>
+        <rect width="60" height="30" fill={field} />
+        <svg width="30" height="15" viewBox="0 0 30 15" overflow="hidden"><UnionJack /></svg>
+        {children}
+        <rect width="60" height="30" fill={`url(#sheen-${name})`} />
+      </g>
+    </svg>
+  );
+}
+
+const DRAWN_FLAGS = {
+  // Blue ensign with the yellow shield: conch, lobster and cactus.
+  turks: (
+    <Ensign name="turks" field="#012169">
+      <path d="M38,8h14v9c0,5-3.5,8-7,9.5c-3.5-1.5-7-4.5-7-9.5z" fill="#FFCE00" stroke="#fff" strokeWidth="0.8" />
+      <circle cx="42" cy="12.5" r="2" fill="#F08A8A" />
+      <path d="M47,10.5q2,2 0,4.5q-2,-2.5 0,-4.5z" fill="#E86A2C" />
+      <path d="M45,23v-5m0,2h-1.6v-2m1.6,1h1.6v-2" stroke="#2E7D32" strokeWidth="1.1" fill="none" strokeLinecap="round" />
+    </Ensign>
+  ),
+  // Red ensign with the white shield and its red lion holding a ship.
+  bermuda: (
+    <Ensign name="bermuda" field="#CF142B">
+      <path d="M38,8h14v9c0,5-3.5,8-7,9.5c-3.5-1.5-7-4.5-7-9.5z" fill="#fff" />
+      <path d="M40,11h10v6.5c0,3-2.5,5-5,6.3c-2.5-1.3-5-3.3-5-6.3z" fill="#2E7D32" opacity="0.18" />
+      <path d="M41.5,13.5q3.5,-3 7,0v4q-3.5,2.5-7,0z" fill="#CF142B" />
+      <path d="M43,20.5h4l-0.8,1.6h-2.4z" fill="#5D3A1A" />
+    </Ensign>
+  ),
+};
 
 /* Land borders. Along each one both countries are trimmed, leaving an even gap. */
 const NEIGHBOURS = [
@@ -331,8 +402,33 @@ function Focus({ country, fromRect, onClosed }) {
 /* Most a shape's edge may move on hover: 5px, or less next to a narrow border gap. */
 const hoverPx = id => Math.min(5, ...neighboursOf(id).map(n => 0.4 * pairGap(id, n)));
 
+function FlagRow({ onOpen, onHover }) {
+  return (
+    <div className="flags" role="list" aria-label="Countries">
+      {FLAG_ROW.map(([id, emoji], i) => (
+        <button
+          key={id}
+          role="listitem"
+          className="flag"
+          style={{ animationDelay: `${400 + i * 45}ms` }}
+          onClick={() => onOpen(id)}
+          onMouseEnter={() => onHover(id)}
+          onMouseLeave={() => onHover(null)}
+          onFocus={() => onHover(id)}
+          onBlur={() => onHover(null)}
+          aria-label={byId[id].name}
+          title={byId[id].name}
+        >
+          {emoji ?? DRAWN_FLAGS[id]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Travel() {
   const [focus, setFocus] = useState(null); // { id, rect }
+  const [hot, setHot] = useState(null); // country lit up by hovering its flag
   const paths = useRef({});
 
   // Hover growth per country: big shapes grow by a smaller factor, so every edge
@@ -359,7 +455,7 @@ export default function Travel() {
         <button
           key={p.id}
           data-country={p.id}
-          className={`travel-cell ${focus?.id === p.id ? "is-focused" : ""}`}
+          className={`travel-cell ${focus?.id === p.id ? "is-focused" : ""} ${hot === p.id ? "is-hot" : ""}`}
           style={{ ...placement(p), animationDelay: `${i * 35}ms` }}
           onClick={() => open(p.id)}
           aria-label={byId[p.id].name}
@@ -367,6 +463,8 @@ export default function Travel() {
           <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} />
         </button>
       ))}
+
+      <FlagRow onOpen={open} onHover={setHot} />
 
       {focus && <Focus country={byId[focus.id]} fromRect={focus.rect} onClosed={onClosed} />}
     </div>

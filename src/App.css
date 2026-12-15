@@ -189,7 +189,8 @@ body {
    edge moves at most a few px and the border gap never closes. */
 /* Invisible wide outline around scattered islands so near-misses still count. */
 .travel-svg path.travel-hit,
-.travel-cell:hover .travel-svg path.travel-hit {
+.travel-cell:hover .travel-svg path.travel-hit,
+.travel-cell.is-hot .travel-svg path.travel-hit {
   fill: none;
   stroke: transparent;
   stroke-width: 14px;
@@ -204,7 +205,8 @@ body {
 }
 /* White strip along each land border (see MapShape); half the gap on each side. */
 .travel-svg .travel-gap path,
-.travel-cell:hover .travel-svg .travel-gap path {
+.travel-cell:hover .travel-svg .travel-gap path,
+.travel-cell.is-hot .travel-svg .travel-gap path {
   fill: #fff;
   stroke: #fff;
   stroke-width: var(--gap, 14px);
@@ -215,8 +217,10 @@ body {
 }
 .focus-svg .travel-gap path { fill: #fff; stroke: #fff; stroke-width: var(--gap); stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
 .travel-cell:hover .travel-svg,
+.travel-cell.is-hot .travel-svg,
 .travel-cell:focus-visible .travel-svg { transform: scale(var(--hover, 1.02)); }
 .travel-cell:hover .travel-svg path,
+.travel-cell.is-hot .travel-svg path,
 .travel-cell:focus-visible .travel-svg path { fill: #1f1e1c; }
 .travel-cell:focus-visible { outline: none; }
 /* Hidden while enlarged, and pinned at resting size so it can be measured for the return trip. */
@@ -298,6 +302,36 @@ body {
 }
 @keyframes city-name-in { from { opacity: 0; transform: translateY(10px); letter-spacing: 0.14em; } }
 
+/* Flag row along the bottom; hovering one lifts it and lights up its country. */
+.flags {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.flag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 19px;
+  line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.flag:hover, .flag:focus-visible { transform: translateY(-3px) scale(1.18); outline: none; }
+.flag-svg { width: 18px; height: 13px; display: block; }
+
 .focus-name {
   font-family: 'Cormorant Garamond', 'Crimson Text', Georgia, serif;
   font-size: 2.3rem;
@@ -318,4 +352,5 @@ body {
   .travel { position: static; height: auto; container-type: normal; display: grid; grid-template-columns: repeat(3, 1fr); }
   .travel-cell { position: static; translate: none; width: auto; height: auto; aspect-ratio: 1; padding: 12%; }
   .focus-svg { width: 84vw; height: 50vh; }
+  .flags { position: static; translate: none; grid-column: 1 / -1; flex-wrap: wrap; justify-content: center; padding: 20px 0 32px; }
 }
