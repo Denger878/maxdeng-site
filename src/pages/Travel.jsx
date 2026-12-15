@@ -46,8 +46,8 @@ const PLACES = [
  * Flags: flat PNGs rendered from flag-icons (MIT, github.com/lipis/flag-icons).
  */
 const FLAG_ROW = [
-  ["canada", "ca"], ["usa", "us"], ["bermuda", "bm"],
-  ["mexico", "mx"], ["cuba", "cu"], ["turks", "tc"],
+  ["canada", "ca"], ["usa", "us"],
+  ["mexico", "mx"], ["cuba", "cu"], ["bermuda", "bm"], ["turks", "tc"],
   ["ireland", "ie"], ["england", "gb-eng"], ["portugal", "pt"], ["spain", "es"],
   ["andorra", "ad"], ["france", "fr"], ["switzerland", "ch"],
   ["china", "cn"], ["japan", "jp"],
@@ -363,8 +363,7 @@ function FlagRow({ onOpen, onHover }) {
           aria-label={byId[id].name}
           title={byId[id].name}
         >
-          {/* TRIAL: a different style per batch of three, to compare */}
-          <img className={`flag-img style-${Math.floor(i / 3) + 1}`} src={flagUrl(i < 3 || (i >= 6 && i < 9) ? `sq-${code}` : code)} alt="" />
+          <img className="flag-img" src={flagUrl(code)} alt="" />
         </button>
       ))}
     </div>
