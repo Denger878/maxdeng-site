@@ -27,7 +27,7 @@ const PLACES = [
   { id: "usa" },
   { id: "mexico" },
   { id: "cuba",        k: 1.4 },
-  { id: "turks",       k: 5, dx: -3, dy: -0.5 },
+  { id: "turks",       k: 6.5, dx: -3, dy: -2 },
   { id: "bermuda",     k: 30 },
   { id: "ireland",     dx: 2 },
   { id: "england" },
@@ -37,7 +37,6 @@ const PLACES = [
   { id: "spain" },
   { id: "andorra",     k: 4.5 },
   { id: "china" },
-  { id: "taiwan" },
   { id: "japan" },
 ];
 
@@ -51,7 +50,10 @@ const NEIGHBOURS = [
 const GAP = { na: 14, europe: 8 };
 const gapOf = id => GAP[byId[id].group] ?? 14;
 /* Narrower gap for some borders (px); these outlines fit point for point. */
-const PAIR_GAP = { "spain|portugal": 5 };
+const PAIR_GAP = { "spain|portugal": 5, "france|switzerland": 4 };
+/* Small shapes kept whole along these borders: the whole gap is cut from the other side. */
+const KEEP_WHOLE = { switzerland: ["france"] };
+const keptWhole = (id, by) => KEEP_WHOLE[id]?.includes(by);
 const pairGap = (a, b) => PAIR_GAP[`${a}|${b}`] ?? PAIR_GAP[`${b}|${a}`] ?? gapOf(a);
 
 const neighboursOf = id => NEIGHBOURS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []));
@@ -87,7 +89,7 @@ function placement(p) {
 /* How big each country gets when clicked, relative to the default focus box. */
 /* Extra space under the name for shapes that reach right up to it. */
 const NAME_GAP = { andorra: 22 };
-const FOCUS_SCALE = { taiwan: 1, bermuda: 1, switzerland: 1, mexico: 1, turks: 1, andorra: 1 };
+const FOCUS_SCALE = { bermuda: 1, switzerland: 1, mexico: 1, turks: 1, andorra: 1 };
 const FOCUS_DEFAULT = 1.3;
 
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -127,7 +129,7 @@ function Shape({ country, className, pathRef, svgRef, onClick, children }) {
  * on top of its neighbours and is not trimmed itself.
  */
 function Trim({ country, clipId, clipD, groupRef, hidden }) {
-  const near = kOf[country.id] === 1 ? neighboursOf(country.id) : [];
+  const near = kOf[country.id] === 1 ? neighboursOf(country.id).filter(n => !keptWhole(country.id, n)) : [];
   if (!near.length) return null;
   return (
     <>
@@ -142,7 +144,8 @@ function Trim({ country, clipId, clipD, groupRef, hidden }) {
           const n = byId[id], b = box(n), k = kOf[id];
           const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
           const t = k === 1 ? undefined : `translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`;
-          const ratio = pairGap(country.id, id) / gapOf(country.id);
+          // stroke is centred on the border, so a one-sided cut needs twice the width
+          const ratio = (pairGap(country.id, id) * (keptWhole(id, country.id) ? 2 : 1)) / gapOf(country.id);
           const style = ratio === 1 ? undefined : { strokeWidth: `calc(var(--gap) * ${ratio})` };
           return <path key={id} d={n.d} transform={t} style={style} />;
         })}
