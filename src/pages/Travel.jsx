@@ -43,73 +43,17 @@ const PLACES = [
 /*
  * The flag row along the bottom, west to east: North America, Central America and the
  * Caribbean, Europe, Asia. Clicking one opens its country just like clicking the shape.
- * Turks and Caicos and Bermuda get small drawn flags (below) instead of emoji.
+ * Flags: flat PNGs rendered from flag-icons (MIT, github.com/lipis/flag-icons).
  */
 const FLAG_ROW = [
-  ["canada", "🇨🇦"], ["usa", "🇺🇸"], ["bermuda"],
-  ["mexico", "🇲🇽"], ["cuba", "🇨🇺"], ["turks"],
-  ["ireland", "🇮🇪"], ["england", "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"], ["portugal", "🇵🇹"], ["spain", "🇪🇸"],
-  ["andorra", "🇦🇩"], ["france", "🇫🇷"], ["switzerland", "🇨🇭"],
-  ["china", "🇨🇳"], ["japan", "🇯🇵"],
+  ["canada", "ca"], ["usa", "us"], ["bermuda", "bm"],
+  ["mexico", "mx"], ["cuba", "cu"], ["turks", "tc"],
+  ["ireland", "ie"], ["england", "gb-eng"], ["portugal", "pt"], ["spain", "es"],
+  ["andorra", "ad"], ["france", "fr"], ["switzerland", "ch"],
+  ["china", "cn"], ["japan", "jp"],
 ];
-
-/* Union Jack for a flag's top-left quarter (30×15 box). */
-function UnionJack() {
-  return (
-    <g>
-      <rect width="30" height="15" fill="#012169" />
-      <path d="M0,0L30,15M30,0L0,15" stroke="#fff" strokeWidth="3" />
-      <path d="M0,0L30,15M30,0L0,15" stroke="#C8102E" strokeWidth="1.2" />
-      <path d="M15,0V15M0,7.5H30" stroke="#fff" strokeWidth="5" />
-      <path d="M15,0V15M0,7.5H30" stroke="#C8102E" strokeWidth="3" />
-    </g>
-  );
-}
-
-/* Ensign flags drawn like the emoji ones: a gentle wave and a soft sheen. */
-const WAVE = "M1,3.5Q8,0.5 16,2.5T31,2.5T46,2.5T59,2.5V27Q52,29.5 44,27.5T29,27.5T14,27.5T1,28Z";
-function Ensign({ name, field, children }) {
-  return (
-    <svg className="flag-svg" viewBox="0 0 60 30" aria-hidden="true">
-      <defs>
-        <clipPath id={`ensign-${name}`}><path d={WAVE} /></clipPath>
-        <linearGradient id={`sheen-${name}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.15" />
-          <stop offset="0.3" stopColor="#000" stopOpacity="0.1" />
-          <stop offset="0.6" stopColor="#fff" stopOpacity="0.18" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.12" />
-        </linearGradient>
-      </defs>
-      <g clipPath={`url(#ensign-${name})`}>
-        <rect width="60" height="30" fill={field} />
-        <svg width="30" height="15" viewBox="0 0 30 15" overflow="hidden"><UnionJack /></svg>
-        {children}
-        <rect width="60" height="30" fill={`url(#sheen-${name})`} />
-      </g>
-    </svg>
-  );
-}
-
-const DRAWN_FLAGS = {
-  // Blue ensign with the yellow shield: conch, lobster and cactus.
-  turks: (
-    <Ensign name="turks" field="#012169">
-      <path d="M38,8h14v9c0,5-3.5,8-7,9.5c-3.5-1.5-7-4.5-7-9.5z" fill="#FFCE00" stroke="#fff" strokeWidth="0.8" />
-      <circle cx="42" cy="12.5" r="2" fill="#F08A8A" />
-      <path d="M47,10.5q2,2 0,4.5q-2,-2.5 0,-4.5z" fill="#E86A2C" />
-      <path d="M45,23v-5m0,2h-1.6v-2m1.6,1h1.6v-2" stroke="#2E7D32" strokeWidth="1.1" fill="none" strokeLinecap="round" />
-    </Ensign>
-  ),
-  // Red ensign with the white shield and its red lion holding a ship.
-  bermuda: (
-    <Ensign name="bermuda" field="#CF142B">
-      <path d="M38,8h14v9c0,5-3.5,8-7,9.5c-3.5-1.5-7-4.5-7-9.5z" fill="#fff" />
-      <path d="M40,11h10v6.5c0,3-2.5,5-5,6.3c-2.5-1.3-5-3.3-5-6.3z" fill="#2E7D32" opacity="0.18" />
-      <path d="M41.5,13.5q3.5,-3 7,0v4q-3.5,2.5-7,0z" fill="#CF142B" />
-      <path d="M43,20.5h4l-0.8,1.6h-2.4z" fill="#5D3A1A" />
-    </Ensign>
-  ),
-};
+const flagUrls = import.meta.glob("../assets/flags/*.png", { eager: true, import: "default" });
+const flagUrl = code => flagUrls[`../assets/flags/${code}.png`];
 
 /* Land borders. Along each one both countries are trimmed, leaving an even gap. */
 const NEIGHBOURS = [
@@ -405,7 +349,7 @@ const hoverPx = id => Math.min(5, ...neighboursOf(id).map(n => 0.4 * pairGap(id,
 function FlagRow({ onOpen, onHover }) {
   return (
     <div className="flags" role="list" aria-label="Countries">
-      {FLAG_ROW.map(([id, emoji], i) => (
+      {FLAG_ROW.map(([id, code], i) => (
         <button
           key={id}
           role="listitem"
@@ -419,7 +363,7 @@ function FlagRow({ onOpen, onHover }) {
           aria-label={byId[id].name}
           title={byId[id].name}
         >
-          {emoji ?? DRAWN_FLAGS[id]}
+          <img className="flag-img" src={flagUrl(code)} alt="" width="24" height="18" />
         </button>
       ))}
     </div>
