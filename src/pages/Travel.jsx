@@ -176,6 +176,31 @@ function Trim({ country, clipId, clipD, groupRef, hidden }) {
 /* Scattered little islands: a click a few px off their coast still counts. */
 const HIT_PAD = { turks: true, bermuda: true };
 
+/* Flag colours on the map: a touch more saturated, and whites turned a soft warm
+ * off-white so they stand out from the white page. Shared by every MapShape. */
+function FlagPop() {
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+      <filter id="flag-pop" colorInterpolationFilters="sRGB">
+        <feColorMatrix type="saturate" values="1.3" />
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0 0.25 0.5 0.75 0.955" />
+          <feFuncG type="table" tableValues="0 0.25 0.5 0.75 0.94" />
+          <feFuncB type="table" tableValues="0 0.25 0.5 0.75 0.915" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
+  );
+}
+
+/* The flag bursts out from where the pointer came in, as % of the shape's box (the
+ * svg's viewBox, which the circle in App.css is measured against). */
+function blastFrom(e) {
+  const r = e.currentTarget.querySelector(".travel-svg > path").getBoundingClientRect();
+  e.currentTarget.style.setProperty("--bx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+  e.currentTarget.style.setProperty("--by", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+}
+
 /* A country on the map, trimmed along its land borders. On hover its flag fades in,
  * cut to the country's outline (loaded once the page has settled: flagsReady). */
 function MapShape({ country, pathRef, flagsReady }) {
@@ -188,6 +213,7 @@ function MapShape({ country, pathRef, flagsReady }) {
       <path ref={pathRef} d={country.d} />
       {flagsReady && (
         <g className="travel-flag" clipPath={`url(#flag-clip-${country.id})`}>
+          <g className="flag-blast" filter="url(#flag-pop)">
           {/* drawn at 640×480 and scaled down: Chrome rasterises an image at its own
               size, and tiny places (Bermuda is 0.3 units wide) would come out as mush */}
           <image
@@ -195,6 +221,7 @@ function MapShape({ country, pathRef, flagsReady }) {
             width="640" height="480"
             transform={`translate(${b.x + (b.w - w) / 2} ${b.y + (b.h - h) / 2}) scale(${w / 640})`}
           />
+          </g>
         </g>
       )}
       {HIT_PAD[country.id] && <path className="travel-hit" d={country.d} />}
@@ -427,6 +454,8 @@ export default function Travel() {
           className={`travel-cell ${focus?.id === p.id ? "is-focused" : ""} ${hot === p.id ? "is-hot" : ""}`}
           style={{ ...placement(p), animationDelay: `${i * 35}ms` }}
           onClick={() => open(p.id)}
+          onMouseEnter={blastFrom}
+          onMouseLeave={e => { e.currentTarget.style.removeProperty("--bx"); e.currentTarget.style.removeProperty("--by"); }}
           aria-label={byId[p.id].name}
         >
           <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} flagsReady={flagsReady} />
@@ -434,6 +463,7 @@ export default function Travel() {
       ))}
 
       <FlagRow onOpen={open} onHover={setHot} />
+      <FlagPop />
 
       {focus && <Focus country={byId[focus.id]} fromRect={focus.rect} onClosed={onClosed} />}
     </div>

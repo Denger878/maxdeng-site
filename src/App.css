@@ -204,14 +204,31 @@ body {
   transition: fill 0.25s ease;
 }
 /* The country's flag, revealed inside its outline on hover. */
-.travel-flag {
+.travel-flag { pointer-events: none; }
+/* Colour blast: the flag bursts out in a circle from where the pointer came in
+   (--bx/--by as % of the shape's box, set in Travel.jsx; the centre when lit
+   from the flag row). On the
+   way out it fades, then resets. */
+.flag-blast {
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
+  clip-path: circle(0% at var(--bx, 50%) var(--by, 50%));
+  transition: opacity 0.3s ease, clip-path 0s 0.3s;
 }
-.travel-cell:hover .travel-flag,
-.travel-cell.is-hot .travel-flag,
-.travel-cell:focus-visible .travel-flag { opacity: 0.86; } /* a little of the dark shape shows through, so a flag's white parts stay visible on the white page */
+.travel-cell:hover .flag-blast,
+.travel-cell.is-hot .flag-blast,
+.travel-cell:focus-visible .flag-blast {
+  opacity: 1;
+  clip-path: circle(150% at var(--bx, 50%) var(--by, 50%));
+  transition: opacity 0.1s ease, clip-path 0.75s cubic-bezier(0.55, 0.05, 0.25, 1);
+}
+/* As the flag fills in, the dark shape under it fades away so its soft edge
+   can't show as a rim around the flag. */
+.travel-cell:hover .travel-svg > path:not(.travel-hit),
+.travel-cell.is-hot .travel-svg > path:not(.travel-hit),
+.travel-cell:focus-visible .travel-svg > path:not(.travel-hit) {
+  fill: transparent;
+  transition: fill 0.5s ease-in 0.2s;
+}
 /* White strip along each land border (see MapShape); half the gap on each side. */
 .travel-svg .travel-gap path,
 .travel-cell:hover .travel-svg .travel-gap path,
