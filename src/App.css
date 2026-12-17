@@ -204,16 +204,28 @@ body {
   transition: fill 0.25s ease;
 }
 /* The country's flag, revealed inside its outline on hover. */
-/* Hover colour blast (see blast() in Travel.jsx). Hidden until a blast runs. */
-.travel-flag { opacity: 0; pointer-events: none; }
-.travel-svg .blob { transform: scale(0); transform-box: fill-box; transform-origin: center; }
-.travel-svg .blast-flash { fill: #fff; opacity: 0; }
-.travel-svg .blast-ring {
-  fill: none;
-  stroke: #fff;
+/* Hover: the flag grows out from the middle of the country in the country's own
+   shape (MapShape's reveal mask). On the way out it fades, then resets. */
+.travel-flag {
   opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.travel-svg .reveal-shape {
+  fill: #fff;
+  transform: scale(0);
   transform-box: fill-box;
   transform-origin: center;
+  transition: transform 0s 0.28s;
+}
+.travel-cell:hover .travel-flag,
+.travel-cell.is-hot .travel-flag,
+.travel-cell:focus-visible .travel-flag { opacity: 1; transition: opacity 0.08s ease; }
+.travel-cell:hover .travel-svg .reveal-shape,
+.travel-cell.is-hot .travel-svg .reveal-shape,
+.travel-cell:focus-visible .travel-svg .reveal-shape {
+  transform: scale(1);
+  transition: transform 0.65s cubic-bezier(0.33, 0, 0.2, 1);
 }
 /* White strip along each land border (see MapShape); half the gap on each side. */
 .travel-svg .travel-gap path,
@@ -236,7 +248,11 @@ body {
 .travel-cell:focus-visible .travel-svg path { fill: #1f1e1c; }
 /* Once the flag has filled in, the dark shape under it steps aside so its soft
    edge can't show as a rim around the flag. */
-.travel-cell.is-lit .travel-svg > g > path { fill: transparent; transition: none; }
+.travel-cell:hover .travel-svg > g > path,
+.travel-cell.is-hot .travel-svg > g > path,
+.travel-cell:focus-visible .travel-svg > g > path { fill: transparent; transition: fill 0s 0.65s; }
+/* The growing flag shape (a mask) stays solid white whatever the hover state. */
+.travel-cell .travel-svg path.reveal-shape { fill: #fff; }
 /* Land borders cut out of each shape (MapShape's mask): solid black whatever the hover state. */
 .travel-cell .travel-svg path.gap-cut {
   fill: #000;

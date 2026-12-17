@@ -193,84 +193,9 @@ function FlagPop() {
   );
 }
 
-/*
- * Colour blast on hover. Liquid blobs splash out from where the pointer came in and
- * merge (a "goo" filter melts them together), a bright flash settles into the flag's
- * colours, and a shimmer ring rolls out across it. Driven from JS so every blast
- * starts at the pointer and differs a little from the last.
- */
-const BLOBS = 7;
-const running = {}; // id -> animations of the current blast
-
-function blast(id, clientX, clientY) {
-  const cell = document.querySelector(`[data-country="${id}"]`);
-  const svg = cell?.querySelector(".travel-svg");
-  const flag = svg?.querySelector(".travel-flag");
-  if (!flag) return; // flags not loaded yet
-  (running[id] ?? []).forEach(a => a.cancel());
-  cell.classList.remove("is-lit");
-
-  const b = box(byId[id]), S = Math.max(b.w, b.h);
-  let ox = b.x + b.w / 2, oy = b.y + b.h / 2;
-  if (clientX != null) {
-    const m = svg.getScreenCTM();
-    if (m) {
-      const pt = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
-      ox = pt.x; oy = pt.y;
-    }
-  }
-  // far enough to reach every corner of the shape
-  const reach = 1.08 * Math.max(...[[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]
-    .map(([x, y]) => Math.hypot(x - ox, y - oy)));
-
-  const anims = [];
-  const grow = (el, keyframes, opts) => anims.push(el.animate(keyframes, { fill: "forwards", ...opts }));
-  const blobs = svg.querySelectorAll(".blob");
-  blobs.forEach((c, i) => {
-    if (i === 0) {
-      // the main wave fills the whole shape
-      c.setAttribute("cx", ox); c.setAttribute("cy", oy); c.setAttribute("r", reach);
-      grow(c, [{ transform: "scale(0)" }, { transform: "scale(0.18)", offset: 0.12 }, { transform: "scale(1)" }],
-        { duration: 820, delay: 70, easing: "cubic-bezier(0.45, 0, 0.2, 1)" });
-    } else {
-      // splashes thrown ahead of it, each popping with a little overshoot
-      const ang = Math.random() * Math.PI * 2, dist = S * (0.08 + Math.random() * 0.22);
-      c.setAttribute("cx", ox + Math.cos(ang) * dist); c.setAttribute("cy", oy + Math.sin(ang) * dist);
-      c.setAttribute("r", S * (0.07 + Math.random() * 0.13));
-      grow(c, [{ transform: "scale(0)" }, { transform: "scale(1.25)", offset: 0.55 }, { transform: "scale(1)" }],
-        { duration: 380 + Math.random() * 220, delay: i * 28, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
-    }
-  });
-  // bright flash that settles into the real colours
-  const flash = svg.querySelector(".blast-flash");
-  grow(flash, [{ opacity: 0.75 }, { opacity: 0 }], { duration: 650, delay: 60, easing: "ease-out" });
-  // shimmer ring rolling out over the flag
-  const ring = svg.querySelector(".blast-ring");
-  ring.setAttribute("cx", ox); ring.setAttribute("cy", oy); ring.setAttribute("r", reach);
-  ring.setAttribute("stroke-width", S * 0.035);
-  grow(ring, [{ transform: "scale(0.05)", opacity: 0.9 }, { transform: "scale(1)", opacity: 0 }],
-    { duration: 900, delay: 160, easing: "cubic-bezier(0.25, 0.6, 0.3, 1)" });
-  grow(flag, [{ opacity: 1 }, { opacity: 1 }], { duration: 1 });
-
-  running[id] = anims;
-  // once filled, the dark shape underneath steps aside so its edge can't show as a rim
-  anims[0].finished.then(() => cell.classList.add("is-lit"), () => {});
-}
-
-function unblast(id) {
-  const cell = document.querySelector(`[data-country="${id}"]`);
-  const flag = cell?.querySelector(".travel-flag");
-  if (!flag || !running[id]) return;
-  cell.classList.remove("is-lit");
-  const old = running[id];
-  const out = flag.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-out", fill: "forwards" });
-  running[id] = [...old, out];
-  out.finished.then(() => { if (running[id]?.includes(out)) { running[id].forEach(a => a.cancel()); delete running[id]; } }, () => {});
-}
-
 /* A country on the map. Its land borders are cut out with a mask (rather than painted
  * over in white, which can leave a faint seam in some browsers), and on hover its flag
- * bursts in, cut to the outline (loaded once the page has settled: flagsReady). */
+ * grows in from the middle, cut to the outline (loaded once the page has settled: flagsReady). */
 function MapShape({ country, pathRef, flagsReady }) {
   const id = country.id;
   // A 4:3 flag box that covers the shape's box (cropping the flag, never leaving gaps).
@@ -298,18 +223,10 @@ function MapShape({ country, pathRef, flagsReady }) {
         )}
         <clipPath id={`flag-clip-${id}`}><path d={country.d} /></clipPath>
         {flagsReady && (
-          <>
-            {/* blur then sharpen the alpha: overlapping blobs melt into one liquid shape */}
-            <filter id={`goo-${id}`} x="-50%" y="-50%" width="200%" height="200%" colorInterpolationFilters="sRGB">
-              <feGaussianBlur stdDeviation={S * 0.03} />
-              <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" />
-            </filter>
-            <mask id={`reveal-${id}`} maskUnits="userSpaceOnUse" x={fx - S} y={fy - S} width={w + 2 * S} height={h + 2 * S}>
-              <g filter={`url(#goo-${id})`}>
-                {Array.from({ length: BLOBS }, (_, i) => <circle key={i} className="blob" r="0" fill="#fff" />)}
-              </g>
-            </mask>
-          </>
+          // the colour grows out from the middle in the country's own shape
+          <mask id={`reveal-${id}`} maskUnits="userSpaceOnUse" x={fx - S} y={fy - S} width={w + 2 * S} height={h + 2 * S}>
+            <path className="reveal-shape" d={country.d} />
+          </mask>
         )}
       </defs>
       <g mask={gapMask}>
@@ -322,9 +239,7 @@ function MapShape({ country, pathRef, flagsReady }) {
                     size, and tiny places (Bermuda is 0.3 units wide) would come out as mush */}
                 <image href={flagSvg(id)} width="640" height="480" transform={`translate(${fx} ${fy}) scale(${w / 640})`} />
               </g>
-              <rect className="blast-flash" x={fx} y={fy} width={w} height={h} />
             </g>
-            <circle className="blast-ring" r="0" />
           </g>
         )}
       </g>
@@ -559,17 +474,13 @@ export default function Travel() {
           className={`travel-cell ${focus?.id === p.id ? "is-focused" : ""} ${hot === p.id ? "is-hot" : ""}`}
           style={{ ...placement(p), animationDelay: `${i * 35}ms` }}
           onClick={() => open(p.id)}
-          onMouseEnter={e => blast(p.id, e.clientX, e.clientY)}
-          onMouseLeave={() => unblast(p.id)}
-          onFocus={() => blast(p.id)}
-          onBlur={() => unblast(p.id)}
           aria-label={byId[p.id].name}
         >
           <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} flagsReady={flagsReady} />
         </button>
       ))}
 
-      <FlagRow onOpen={open} onHover={id => { if (hot) unblast(hot); if (id) blast(id); setHot(id); }} />
+      <FlagRow onOpen={open} onHover={setHot} />
       <FlagPop />
 
       {focus && <Focus country={byId[focus.id]} fromRect={focus.rect} onClosed={onClosed} />}
