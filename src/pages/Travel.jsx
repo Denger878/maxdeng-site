@@ -128,7 +128,7 @@ function flip(from, to, origin) {
 
 /* The grid copy has no hover scale while focused (see .is-focused), so this is its resting box. */
 function restRect(id) {
-  return document.querySelector(`[data-country="${id}"] .travel-svg > path`).getBoundingClientRect();
+  return document.querySelector(`[data-country="${id}"] .travel-svg > g > path`).getBoundingClientRect();
 }
 
 function Shape({ country, className, pathRef, svgRef, onClick, children }) {
@@ -193,39 +193,142 @@ function FlagPop() {
   );
 }
 
-/* The flag bursts out from where the pointer came in, as % of the shape's box (the
- * svg's viewBox, which the circle in App.css is measured against). */
-function blastFrom(e) {
-  const r = e.currentTarget.querySelector(".travel-svg > path").getBoundingClientRect();
-  e.currentTarget.style.setProperty("--bx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
-  e.currentTarget.style.setProperty("--by", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+/*
+ * Colour blast on hover. Liquid blobs splash out from where the pointer came in and
+ * merge (a "goo" filter melts them together), a bright flash settles into the flag's
+ * colours, and a shimmer ring rolls out across it. Driven from JS so every blast
+ * starts at the pointer and differs a little from the last.
+ */
+const BLOBS = 7;
+const running = {}; // id -> animations of the current blast
+
+function blast(id, clientX, clientY) {
+  const cell = document.querySelector(`[data-country="${id}"]`);
+  const svg = cell?.querySelector(".travel-svg");
+  const flag = svg?.querySelector(".travel-flag");
+  if (!flag) return; // flags not loaded yet
+  (running[id] ?? []).forEach(a => a.cancel());
+  cell.classList.remove("is-lit");
+
+  const b = box(byId[id]), S = Math.max(b.w, b.h);
+  let ox = b.x + b.w / 2, oy = b.y + b.h / 2;
+  if (clientX != null) {
+    const m = svg.getScreenCTM();
+    if (m) {
+      const pt = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+      ox = pt.x; oy = pt.y;
+    }
+  }
+  // far enough to reach every corner of the shape
+  const reach = 1.08 * Math.max(...[[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]
+    .map(([x, y]) => Math.hypot(x - ox, y - oy)));
+
+  const anims = [];
+  const grow = (el, keyframes, opts) => anims.push(el.animate(keyframes, { fill: "forwards", ...opts }));
+  const blobs = svg.querySelectorAll(".blob");
+  blobs.forEach((c, i) => {
+    if (i === 0) {
+      // the main wave fills the whole shape
+      c.setAttribute("cx", ox); c.setAttribute("cy", oy); c.setAttribute("r", reach);
+      grow(c, [{ transform: "scale(0)" }, { transform: "scale(0.18)", offset: 0.12 }, { transform: "scale(1)" }],
+        { duration: 820, delay: 70, easing: "cubic-bezier(0.45, 0, 0.2, 1)" });
+    } else {
+      // splashes thrown ahead of it, each popping with a little overshoot
+      const ang = Math.random() * Math.PI * 2, dist = S * (0.08 + Math.random() * 0.22);
+      c.setAttribute("cx", ox + Math.cos(ang) * dist); c.setAttribute("cy", oy + Math.sin(ang) * dist);
+      c.setAttribute("r", S * (0.07 + Math.random() * 0.13));
+      grow(c, [{ transform: "scale(0)" }, { transform: "scale(1.25)", offset: 0.55 }, { transform: "scale(1)" }],
+        { duration: 380 + Math.random() * 220, delay: i * 28, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+    }
+  });
+  // bright flash that settles into the real colours
+  const flash = svg.querySelector(".blast-flash");
+  grow(flash, [{ opacity: 0.75 }, { opacity: 0 }], { duration: 650, delay: 60, easing: "ease-out" });
+  // shimmer ring rolling out over the flag
+  const ring = svg.querySelector(".blast-ring");
+  ring.setAttribute("cx", ox); ring.setAttribute("cy", oy); ring.setAttribute("r", reach);
+  ring.setAttribute("stroke-width", S * 0.035);
+  grow(ring, [{ transform: "scale(0.05)", opacity: 0.9 }, { transform: "scale(1)", opacity: 0 }],
+    { duration: 900, delay: 160, easing: "cubic-bezier(0.25, 0.6, 0.3, 1)" });
+  grow(flag, [{ opacity: 1 }, { opacity: 1 }], { duration: 1 });
+
+  running[id] = anims;
+  // once filled, the dark shape underneath steps aside so its edge can't show as a rim
+  anims[0].finished.then(() => cell.classList.add("is-lit"), () => {});
 }
 
-/* A country on the map, trimmed along its land borders. On hover its flag fades in,
- * cut to the country's outline (loaded once the page has settled: flagsReady). */
+function unblast(id) {
+  const cell = document.querySelector(`[data-country="${id}"]`);
+  const flag = cell?.querySelector(".travel-flag");
+  if (!flag || !running[id]) return;
+  cell.classList.remove("is-lit");
+  const old = running[id];
+  const out = flag.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-out", fill: "forwards" });
+  running[id] = [...old, out];
+  out.finished.then(() => { if (running[id]?.includes(out)) { running[id].forEach(a => a.cancel()); delete running[id]; } }, () => {});
+}
+
+/* A country on the map. Its land borders are cut out with a mask (rather than painted
+ * over in white, which can leave a faint seam in some browsers), and on hover its flag
+ * bursts in, cut to the outline (loaded once the page has settled: flagsReady). */
 function MapShape({ country, pathRef, flagsReady }) {
+  const id = country.id;
   // A 4:3 flag box that covers the shape's box (cropping the flag, never leaving gaps).
-  const b = box(country);
+  const b = box(country), S = Math.max(b.w, b.h);
   const w = Math.max(b.w, (b.h * 4) / 3), h = (w * 3) / 4;
+  const fx = b.x + (b.w - w) / 2, fy = b.y + (b.h - h) / 2;
+  const near = kOf[id] === 1 ? neighboursOf(id).filter(n => !keptWhole(id, n)) : [];
+  const gapMask = near.length ? `url(#gap-${id})` : undefined;
   return (
     <svg viewBox={country.viewBox} className="travel-svg" aria-hidden="true">
-      <defs><clipPath id={`flag-clip-${country.id}`}><path d={country.d} /></clipPath></defs>
-      <path ref={pathRef} d={country.d} />
-      {flagsReady && (
-        <g className="travel-flag" clipPath={`url(#flag-clip-${country.id})`}>
-          <g className="flag-blast" filter="url(#flag-pop)">
-          {/* drawn at 640×480 and scaled down: Chrome rasterises an image at its own
-              size, and tiny places (Bermuda is 0.3 units wide) would come out as mush */}
-          <image
-            href={flagSvg(country.id)}
-            width="640" height="480"
-            transform={`translate(${b.x + (b.w - w) / 2} ${b.y + (b.h - h) / 2}) scale(${w / 640})`}
-          />
+      <defs>
+        {near.length > 0 && (
+          <mask id={`gap-${id}`} maskUnits="userSpaceOnUse" x={b.x - S} y={b.y - S} width={b.w + 2 * S} height={b.h + 2 * S}>
+            <rect x={b.x - S} y={b.y - S} width={b.w + 2 * S} height={b.h + 2 * S} fill="#fff" />
+            {near.map(n => {
+              const nb = box(byId[n]), k = kOf[n];
+              const cx = nb.x + nb.w / 2, cy = nb.y + nb.h / 2;
+              const t = k === 1 ? undefined : `translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`;
+              const gap = pairGap(id, n) * (keptWhole(n, id) ? 2 : 1);
+              // --ppu (screen px per unit) is set in Travel, so the gap is in screen px
+              // (÷ k: an enlarged neighbour's stroke is enlarged with it)
+              return <path key={n} className="gap-cut" d={byId[n].d} transform={t} style={{ strokeWidth: `calc(${gap / k}px / var(--ppu, 1))` }} />;
+            })}
+          </mask>
+        )}
+        <clipPath id={`flag-clip-${id}`}><path d={country.d} /></clipPath>
+        {flagsReady && (
+          <>
+            {/* blur then sharpen the alpha: overlapping blobs melt into one liquid shape */}
+            <filter id={`goo-${id}`} x="-50%" y="-50%" width="200%" height="200%" colorInterpolationFilters="sRGB">
+              <feGaussianBlur stdDeviation={S * 0.03} />
+              <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" />
+            </filter>
+            <mask id={`reveal-${id}`} maskUnits="userSpaceOnUse" x={fx - S} y={fy - S} width={w + 2 * S} height={h + 2 * S}>
+              <g filter={`url(#goo-${id})`}>
+                {Array.from({ length: BLOBS }, (_, i) => <circle key={i} className="blob" r="0" fill="#fff" />)}
+              </g>
+            </mask>
+          </>
+        )}
+      </defs>
+      <g mask={gapMask}>
+        <path ref={pathRef} d={country.d} />
+        {flagsReady && (
+          <g className="travel-flag" clipPath={`url(#flag-clip-${id})`}>
+            <g mask={`url(#reveal-${id})`}>
+              <g filter="url(#flag-pop)">
+                {/* drawn at 640×480 and scaled down: Chrome rasterises an image at its own
+                    size, and tiny places (Bermuda is 0.3 units wide) would come out as mush */}
+                <image href={flagSvg(id)} width="640" height="480" transform={`translate(${fx} ${fy}) scale(${w / 640})`} />
+              </g>
+              <rect className="blast-flash" x={fx} y={fy} width={w} height={h} />
+            </g>
+            <circle className="blast-ring" r="0" />
           </g>
-        </g>
-      )}
-      {HIT_PAD[country.id] && <path className="travel-hit" d={country.d} />}
-      <Trim country={country} clipId={`clip-${country.id}`} clipD={country.d} />
+        )}
+      </g>
+      {HIT_PAD[id] && <path className="travel-hit" d={country.d} />}
     </svg>
   );
 }
@@ -435,6 +538,8 @@ export default function Travel() {
         const r = path.getBoundingClientRect();
         const grow = Math.min(1.07, 1 + hoverPx(id) / (Math.max(r.width, r.height) / 2 || 1));
         path.closest(".travel-cell").style.setProperty("--hover", grow.toFixed(4));
+        const svg = path.closest("svg");
+        svg.style.setProperty("--ppu", pxPerUnit(svg).toFixed(4));
       }
     };
     fit();
@@ -454,15 +559,17 @@ export default function Travel() {
           className={`travel-cell ${focus?.id === p.id ? "is-focused" : ""} ${hot === p.id ? "is-hot" : ""}`}
           style={{ ...placement(p), animationDelay: `${i * 35}ms` }}
           onClick={() => open(p.id)}
-          onMouseEnter={blastFrom}
-          onMouseLeave={e => { e.currentTarget.style.removeProperty("--bx"); e.currentTarget.style.removeProperty("--by"); }}
+          onMouseEnter={e => blast(p.id, e.clientX, e.clientY)}
+          onMouseLeave={() => unblast(p.id)}
+          onFocus={() => blast(p.id)}
+          onBlur={() => unblast(p.id)}
           aria-label={byId[p.id].name}
         >
           <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} flagsReady={flagsReady} />
         </button>
       ))}
 
-      <FlagRow onOpen={open} onHover={setHot} />
+      <FlagRow onOpen={open} onHover={id => { if (hot) unblast(hot); if (id) blast(id); setHot(id); }} />
       <FlagPop />
 
       {focus && <Focus country={byId[focus.id]} fromRect={focus.rect} onClosed={onClosed} />}
