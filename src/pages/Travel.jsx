@@ -54,10 +54,6 @@ const FLAG_ROW = [
 ];
 const flagUrls = import.meta.glob("../assets/flags/*.png", { eager: true, import: "default" });
 const flagUrl = code => flagUrls[`../assets/flags/${code}.png`];
-/* Full-size flags (SVG) that fill a country's shape on hover. */
-const flagSvgs = import.meta.glob("../assets/flags-svg/*.svg", { eager: true, import: "default", query: "?url" });
-const flagCode = Object.fromEntries(FLAG_ROW);
-const flagSvg = id => flagSvgs[`../assets/flags-svg/${flagCode[id]}.svg`];
 
 /* Land borders. Along each one both countries are trimmed, leaving an even gap. */
 const NEIGHBOURS = [
@@ -176,32 +172,11 @@ function Trim({ country, clipId, clipD, groupRef, hidden }) {
 /* Scattered little islands: a click a few px off their coast still counts. */
 const HIT_PAD = { turks: true, bermuda: true };
 
-/* Flag colours on the map: a touch more saturated, and whites turned a soft warm
- * off-white so they stand out from the white page. Shared by every MapShape. */
-function FlagPop() {
-  return (
-    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-      <filter id="flag-pop" colorInterpolationFilters="sRGB">
-        <feColorMatrix type="saturate" values="1.3" />
-        <feComponentTransfer>
-          <feFuncR type="table" tableValues="0 0.25 0.5 0.75 0.955" />
-          <feFuncG type="table" tableValues="0 0.25 0.5 0.75 0.94" />
-          <feFuncB type="table" tableValues="0 0.25 0.5 0.75 0.915" />
-        </feComponentTransfer>
-      </filter>
-    </svg>
-  );
-}
-
 /* A country on the map. Its land borders are cut out with a mask (rather than painted
- * over in white, which can leave a faint seam in some browsers), and on hover its flag
- * grows in from the middle, cut to the outline (loaded once the page has settled: flagsReady). */
-function MapShape({ country, pathRef, flagsReady }) {
+ * over in white, which can leave a faint seam in some browsers). */
+function MapShape({ country, pathRef }) {
   const id = country.id;
-  // A 4:3 flag box that covers the shape's box (cropping the flag, never leaving gaps).
   const b = box(country), S = Math.max(b.w, b.h);
-  const w = Math.max(b.w, (b.h * 4) / 3), h = (w * 3) / 4;
-  const fx = b.x + (b.w - w) / 2, fy = b.y + (b.h - h) / 2;
   const near = kOf[id] === 1 ? neighboursOf(id).filter(n => !keptWhole(id, n)) : [];
   const gapMask = near.length ? `url(#gap-${id})` : undefined;
   return (
@@ -221,27 +196,9 @@ function MapShape({ country, pathRef, flagsReady }) {
             })}
           </mask>
         )}
-        <clipPath id={`flag-clip-${id}`}><path d={country.d} /></clipPath>
-        {flagsReady && (
-          // the colour grows out from the middle in the country's own shape
-          <mask id={`reveal-${id}`} maskUnits="userSpaceOnUse" x={fx - S} y={fy - S} width={w + 2 * S} height={h + 2 * S}>
-            <path className="reveal-shape" d={country.d} />
-          </mask>
-        )}
       </defs>
       <g mask={gapMask}>
         <path ref={pathRef} d={country.d} />
-        {flagsReady && (
-          <g className="travel-flag" clipPath={`url(#flag-clip-${id})`}>
-            <g mask={`url(#reveal-${id})`}>
-              <g filter="url(#flag-pop)">
-                {/* drawn at 640×480 and scaled down: Chrome rasterises an image at its own
-                    size, and tiny places (Bermuda is 0.3 units wide) would come out as mush */}
-                <image href={flagSvg(id)} width="640" height="480" transform={`translate(${fx} ${fy}) scale(${w / 640})`} />
-              </g>
-            </g>
-          </g>
-        )}
       </g>
       {HIT_PAD[id] && <path className="travel-hit" d={country.d} />}
     </svg>
@@ -438,11 +395,6 @@ function FlagRow({ onOpen, onHover }) {
 export default function Travel() {
   const [focus, setFocus] = useState(null); // { id, rect }
   const [hot, setHot] = useState(null); // country lit up by hovering its flag
-  const [flagsReady, setFlagsReady] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setFlagsReady(true), 1200);
-    return () => clearTimeout(t);
-  }, []);
   const paths = useRef({});
 
   // Hover growth per country: big shapes grow by a smaller factor, so every edge
@@ -476,12 +428,11 @@ export default function Travel() {
           onClick={() => open(p.id)}
           aria-label={byId[p.id].name}
         >
-          <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} flagsReady={flagsReady} />
+          <MapShape country={byId[p.id]} pathRef={el => (paths.current[p.id] = el)} />
         </button>
       ))}
 
       <FlagRow onOpen={open} onHover={setHot} />
-      <FlagPop />
 
       {focus && <Focus country={byId[focus.id]} fromRect={focus.rect} onClosed={onClosed} />}
     </div>
