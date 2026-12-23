@@ -25,7 +25,7 @@ const paragraphs = [
   [
     "At school I’m a machine learning engineer on ",
     { label: "WAT.ai", href: "https://watai.ca/" },
-    ", quantifying off-ball movement in soccer.",
+    ", quantifying off-ball movement in soccer. Off the computer, I play intramural soccer.",
   ],
 ];
 
